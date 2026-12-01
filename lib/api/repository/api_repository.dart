@@ -143,6 +143,7 @@ import '../../models/Booking V2/create_service_model.dart';
 import '../../models/Booking V2/resopurce_bookingV2_model.dart';
 import '../../models/Booking V2/update_blackout_booking_v2_model.dart';
 import '../../models/blocked_date_model.dart';
+import '../../models/offers_model.dart';
 import '../../utils/my_application.dart';
 
 const title = "ApiRepo";
@@ -1885,7 +1886,6 @@ class CallService extends GetConnect {
 
     if (res.statusCode == 200) {
       print("Getting Product of Store response is :${res.statusCode.toString()}");
-      print("Product body of Store response is :${res.body}");
       debugPrint(
         const JsonEncoder.withIndent('  ').convert(res.body),
         wrapWidth: 1024,
@@ -5899,4 +5899,79 @@ class CallService extends GetConnect {
     }
   }
 
+  // ---------------- Offers & codes (voucher server) ----------------
+
+  /// Every offer call goes through here; throws with the server's `detail` text.
+  Future<Map<String, dynamic>> _offersRequest(String method, String path,
+      {Map<String, dynamic>? body, String? idempotencyKey}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(valueShared_BEARER_KEY);
+    httpClient.baseUrl = Api.baseUrl;
+    final url = '${Api.baseUrl}offers/store/$path';
+    debugPrint('Offers API request: ${method.toUpperCase()} $url');
+    if (body != null) debugPrint('Offers API body: ${jsonEncode(body)}', wrapWidth: 1024);
+    if (idempotencyKey != null) debugPrint('Offers API Idempotency-Key: $idempotencyKey');
+    final res = await request('offers/store/$path', method, body: body, headers: {
+      'accept': 'application/json',
+      'Authorization': "Bearer $token",
+      if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+    });
+    final data = res.body;
+    debugPrint('Offers API response ${res.statusCode}: ${method.toUpperCase()} $url');
+    debugPrint('Offers API data: ${data is Map ? jsonEncode(data) : res.bodyString ?? res.statusText}',
+        wrapWidth: 1024);
+    if (res.isOk && data is Map) return Map<String, dynamic>.from(data);
+
+    final detail = data is Map ? data['detail'] : null;
+    if (detail is List && detail.isNotEmpty) throw detail.first['msg'].toString();
+    throw detail?.toString() ??
+        'Request failed (${res.statusCode ?? res.statusText}). Please try again.';
+  }
+
+  Future<OfferStoreStatus> getOfferStatus(String storeId) async =>
+      OfferStoreStatus.fromJson(await _offersRequest('get', '$storeId/status'));
+
+  /// Admin only.
+  Future<OfferStoreStatus> setOfferStatus(String storeId, bool enabled) async =>
+      OfferStoreStatus.fromJson(
+          await _offersRequest('put', '$storeId/status', body: {'enabled': enabled}));
+
+  /// Without [status] the server returns everything except archived.
+  Future<List<Offer>> getOffers(String storeId, {String? status, String? trigger}) async {
+    final query = Uri(queryParameters: {
+      if (status != null) 'status': status,
+      if (trigger != null) 'trigger': trigger,
+    }).query;
+    final data = await _offersRequest('get', query.isEmpty ? storeId : '$storeId?$query');
+    return [for (final o in data['offers'] as List) Offer.fromJson(Map<String, dynamic>.from(o))];
+  }
+
+  Future<Offer> getOffer(String storeId, String offerId) async =>
+      Offer.fromJson(await _offersRequest('get', '$storeId/$offerId'));
+
+  Future<Offer> createOffer(String storeId, Map<String, dynamic> body, String idempotencyKey) async =>
+      Offer.fromJson(await _offersRequest('post', storeId, body: body, idempotencyKey: idempotencyKey));
+
+  Future<Offer> updateOffer(String storeId, String offerId, Map<String, dynamic> body) async =>
+      Offer.fromJson(await _offersRequest('put', '$storeId/$offerId', body: body));
+
+  /// [action]: pause | resume | archive
+  Future<Offer> changeOfferState(String storeId, String offerId, String action) async =>
+      Offer.fromJson(await _offersRequest('post', '$storeId/$offerId/$action'));
+
+  Future<OfferCodePage> createOfferCodes(
+          String storeId, String offerId, Map<String, dynamic> body, String idempotencyKey) async =>
+      OfferCodePage.fromJson(await _offersRequest('post', '$storeId/$offerId/codes',
+          body: body, idempotencyKey: idempotencyKey));
+
+  Future<OfferCodePage> getOfferCodes(String storeId, String offerId,
+          {int limit = 100, int offset = 0}) async =>
+      OfferCodePage.fromJson(
+          await _offersRequest('get', '$storeId/$offerId/codes?limit=$limit&offset=$offset'));
+
+  Future<OfferCode> getOfferCode(String storeId, String codeId) async =>
+      OfferCode.fromJson(await _offersRequest('get', '$storeId/codes/$codeId'));
+
+  Future<OfferCode> revokeOfferCode(String storeId, String codeId) async =>
+      OfferCode.fromJson(await _offersRequest('post', '$storeId/codes/$codeId/revoke'));
 }
