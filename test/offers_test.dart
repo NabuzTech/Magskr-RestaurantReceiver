@@ -7,6 +7,7 @@ void main() {
     expect(toMinor('8,90'), 890);
     expect(toMinor('19.99'), 1999);
     expect(toMinor(''), null);
+    expect(toMinor('19.999'), null);
     expect(fromMinor(500), '5');
     expect(fromMinor(890), '8.90');
   });

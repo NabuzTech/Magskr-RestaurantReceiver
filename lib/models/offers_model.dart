@@ -10,8 +10,11 @@ List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) fromJson) =>
     [for (final e in (v as List? ?? const [])) fromJson(Map<String, dynamic>.from(e))];
 
 /// "5", "5,50", "5.5" -> 500, 550, 550. Euros -> cents and percent -> basis points.
+/// More than 2 decimals is rejected, so nothing is silently rounded.
 int? toMinor(String text) {
-  final v = double.tryParse(text.trim().replaceAll(',', '.'));
+  final t = text.trim().replaceAll(',', '.');
+  if (RegExp(r'\.\d{3,}').hasMatch(t)) return null;
+  final v = double.tryParse(t);
   return v == null ? null : (v * 100).round();
 }
 

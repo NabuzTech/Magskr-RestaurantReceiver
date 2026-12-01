@@ -225,6 +225,9 @@ class _NewCodesState extends State<_NewCodes> {
     if (_mode == 'shared' && code.isNotEmpty && !_codePattern.hasMatch(code)) {
       return offerError('Code: 3–32 characters, only A–Z, 0–9 and "-"');
     }
+    if (_maxUses.text.trim().isNotEmpty && (maxUses == null || maxUses < 1)) {
+      return offerError('Max uses must be a whole number above 0');
+    }
     if (_mode == 'bulk' && (count == null || count < 1 || count > 5000)) {
       return offerError('Number of codes must be 1 to 5000');
     }
@@ -302,7 +305,7 @@ class _NewCodesState extends State<_NewCodes> {
           if (_mode == 'shared')
             OfferTextField('Code', _code, hint: 'SUMMER5', help: 'Empty = generated.'),
           if (_mode == 'bulk')
-            OfferTextField('Number of codes', _count, number: true, help: 'Max 5000.'),
+            OfferTextField('Number of codes', _count, help: 'Max 5000.'),
           if (_mode == 'personal')
             OfferTextField('Customer ids', _list,
                 hint: '881, 882', help: 'Separate with comma or new line.', maxLines: 4),
@@ -312,7 +315,6 @@ class _NewCodesState extends State<_NewCodes> {
           OfferTextField(
             _mode == 'shared' ? 'Max uses' : 'Max uses per code',
             _maxUses,
-            number: true,
             help: _mode == 'shared' || _mode == 'import' ? 'Empty = unlimited.' : 'Empty = 1.',
           ),
           if (_mode != 'import')

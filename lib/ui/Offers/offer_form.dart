@@ -136,6 +136,21 @@ class _OfferFormState extends State<OfferForm> {
     final isItem = _o.appliesTo == 'item';
     final isBxgy = _o.benefit == 'buy_x_get_y';
 
+    // A typo must not silently become "none" or "unlimited".
+    for (final (label, controller, parse) in [
+      ('Discount value', _value, toMinor),
+      ('Minimum order value', _minSpend, toMinor),
+      if (_o.benefit == 'percent') ('Maximum discount', _maxDiscount, toMinor),
+      if (isCode) ('Total uses', _totalUses, int.tryParse),
+      if (isCode) ('Uses per customer', _perCustomer, int.tryParse),
+      ('Priority', _priority, int.tryParse),
+      if (isBxgy) ('Max times per order', _maxApplications, int.tryParse),
+    ]) {
+      if (controller.text.trim().isNotEmpty && parse(controller.text.trim()) == null) {
+        return '$label is not a valid number';
+      }
+    }
+
     _o.name = _name.text.trim();
     _o.label = text(_label);
     _o.description = text(_description);
@@ -270,26 +285,22 @@ class _OfferFormState extends State<OfferForm> {
           ),
         ),
         if (isBxgy) ...[
-          OfferTextField('Buy quantity *', _buyQty, number: true),
-          OfferTextField('Get quantity *', _getQty, number: true),
+          OfferTextField('Buy quantity *', _buyQty),
+          OfferTextField('Get quantity *', _getQty),
         ],
-        if (_o.benefit != 'free_delivery') OfferTextField(valueLabel, _value, number: true),
+        if (_o.benefit != 'free_delivery') OfferTextField(valueLabel, _value),
         if (isBxgy)
-          OfferTextField('Max times per order', _maxApplications,
-              number: true, help: 'Empty = unlimited.'),
-        OfferTextField('Minimum order value (€)', _minSpend, number: true, help: 'Empty = none.'),
+          OfferTextField('Max times per order', _maxApplications, help: 'Empty = unlimited.'),
+        OfferTextField('Minimum order value (€)', _minSpend, help: 'Empty = none.'),
         if (_o.benefit == 'percent')
-          OfferTextField('Maximum discount (€)', _maxDiscount,
-              number: true, help: 'Required for a whole-cart percentage.'),
+          OfferTextField('Maximum discount (€)', _maxDiscount, help: 'Required for a whole-cart percentage.'),
         if (isCode) ...[
-          OfferTextField('Total uses', _totalUses, number: true, help: 'Empty = unlimited.'),
-          OfferTextField('Uses per customer', _perCustomer,
-              number: true, help: 'If set, guests cannot use this offer.'),
+          OfferTextField('Total uses', _totalUses, help: 'Empty = unlimited.'),
+          OfferTextField('Uses per customer', _perCustomer, help: 'If set, guests cannot use this offer.'),
         ],
         _dateTimeField('Starts', _o.startsAt, (v) => _o.startsAt = v),
         _dateTimeField('Ends', _o.endsAt, (v) => _o.endsAt = v),
-        OfferTextField('Priority', _priority,
-            number: true, help: '-1000 to 1000. Higher wins between equal offers.'),
+        OfferTextField('Priority', _priority, help: '-1000 to 1000. Higher wins between equal offers.'),
         OfferField(
           'Order types',
           help: 'None ticked = all order types.',

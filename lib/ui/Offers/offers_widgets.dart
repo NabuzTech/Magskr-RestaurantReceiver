@@ -72,12 +72,11 @@ class OfferTextField extends StatelessWidget {
   final TextEditingController controller;
   final String? hint;
   final String? help;
-  final bool number;
   final int maxLines;
   final int? maxLength;
 
   const OfferTextField(this.label, this.controller,
-      {super.key, this.hint, this.help, this.number = false, this.maxLines = 1, this.maxLength});
+      {super.key, this.hint, this.help, this.maxLines = 1, this.maxLength});
 
   @override
   Widget build(BuildContext context) => OfferField(
@@ -87,8 +86,6 @@ class OfferTextField extends StatelessWidget {
           controller: controller,
           maxLines: maxLines,
           maxLength: maxLength,
-          keyboardType:
-              number ? const TextInputType.numberWithOptions(decimal: true, signed: true) : null,
           style: const TextStyle(fontSize: 13),
           decoration: offerDecoration(hint: hint),
         ),
