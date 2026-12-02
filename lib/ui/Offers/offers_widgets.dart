@@ -125,8 +125,10 @@ class OfferButton extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onTap;
   final Color? color; // filled when set, outlined otherwise
+  final bool large; // bigger tap target, for the main buttons of a sheet
 
-  const OfferButton(this.text, {super.key, this.icon, required this.onTap, this.color});
+  const OfferButton(this.text,
+      {super.key, this.icon, required this.onTap, this.color, this.large = false});
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
@@ -135,15 +137,18 @@ class OfferButton extends StatelessWidget {
           backgroundColor: color ?? Colors.white,
           foregroundColor: color == null ? Colors.black87 : Colors.white,
           side: BorderSide(color: color ?? Colors.grey.shade300),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          minimumSize: const Size(0, 36),
+          padding: EdgeInsets.symmetric(horizontal: large ? 16 : 12),
+          minimumSize: Size(0, large ? 48 : 36),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 6)],
-            Text(text, style: const TextStyle(fontFamily: 'Sora', fontSize: 12)),
+            Flexible(
+                child: Text(text,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Sora', fontSize: large ? 14 : 12))),
           ],
         ),
       );
@@ -172,9 +177,14 @@ class OfferSheet extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget> actions;
+  final bool centerActions;
 
   const OfferSheet(
-      {super.key, required this.title, required this.children, this.actions = const []});
+      {super.key,
+      required this.title,
+      required this.children,
+      this.actions = const [],
+      this.centerActions = false});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -211,7 +221,10 @@ class OfferSheet extends StatelessWidget {
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+                    child: Row(
+                        mainAxisAlignment:
+                            centerActions ? MainAxisAlignment.center : MainAxisAlignment.end,
+                        children: actions),
                   ),
                 ],
               ],

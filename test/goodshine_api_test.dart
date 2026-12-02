@@ -274,7 +274,7 @@ void main() {
     await finish(tester);
     await open(tester, const GoodshineDetail(storeId: '13', cardId: 'g1', readOnly: false));
     await settle(tester);
-    expect(find.text('Korrektur'), findsOneWidget);
+    expect(find.byIcon(Icons.add), findsOneWidget);
     expect(find.text('Verlauf'), findsOneWidget);
     expect(find.text('Eingelöst · Bestellung 78360 ›'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -304,16 +304,18 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('detail: history, correction in cents, void with a reason', (tester) async {
+  testWidgets('detail: history, minus and plus popups in cents, void is off', (tester) async {
     await open(tester, const GoodshineDetail(storeId: '13', cardId: 'g1', readOnly: false));
     await settle(tester);
     expect(find.text('Bought'), findsOneWidget);
     expect(find.text('Spent · Order 78360 ›'), findsOneWidget);
+    expect(find.text('Correction'), findsNothing);
     calls.clear();
 
-    await tester.tap(find.text('Correction'));
+    await tester.tap(find.byIcon(Icons.remove));
     await tester.pumpAndSettle();
-    await tester.enterText(field('Amount (€)'), '-5');
+    expect(find.text('Remove balance'), findsOneWidget);
+    await tester.enterText(field('Amount (€)'), '5');
     await tester.enterText(field('Reason'), 'ab');
     await tester.tap(find.text('Save'));
     await tester.pump(const Duration(milliseconds: 500));
@@ -328,14 +330,20 @@ void main() {
     expect(calls.first.key, isNotNull);
 
     calls.clear();
-    await tester.tap(find.text('Void'));
+    await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Really?'), findsOneWidget);
-    await tester.enterText(field('Reason'), 'sold by mistake');
-    await tester.tap(find.widgetWithText(TextButton, 'Void'));
+    expect(find.text('Add balance'), findsOneWidget);
+    await tester.enterText(field('Amount (€)'), '12.5');
+    await tester.enterText(field('Reason'), 'top up');
+    await tester.tap(find.text('Save'));
     await settle(tester);
-    expect('${calls.first}', 'POST /giftcards/store/13/g1/void');
-    expect(calls.first.body, {'reason': 'sold by mistake'});
+    expect(calls.first.body, {'amount_minor': 1250, 'reason': 'top up'});
+
+    // Void is deactivated: the button is there but does nothing.
+    calls.clear();
+    await tester.tap(find.text('Void'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
     expect(tester.takeException(), isNull);
     await finish(tester);
   });
@@ -343,7 +351,7 @@ void main() {
   testWidgets('detail is read only for multi-store owners', (tester) async {
     await open(tester, const GoodshineDetail(storeId: '13', cardId: 'g1', readOnly: true));
     await settle(tester);
-    expect(find.text('Correction'), findsNothing);
+    expect(find.byIcon(Icons.add), findsNothing);
     expect(find.text('Void'), findsNothing);
     await finish(tester);
   });

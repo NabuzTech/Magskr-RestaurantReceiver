@@ -90,11 +90,14 @@ class _GoodshineSellState extends State<GoodshineSell> {
     if (sale != null) return _done(sale);
     return OfferSheet(
       title: 'sell_gutschein'.tr,
+      centerActions: true,
       actions: [
-        OfferButton('vc_cancel'.tr, onTap: () => Navigator.pop(context)),
-        const SizedBox(width: 8),
-        OfferButton(_saving ? 'selling'.tr : 'sell_cash'.tr,
-            color: offerOrange, onTap: _saving ? null : _sell),
+        Expanded(
+            child: OfferButton('vc_cancel'.tr, large: true, onTap: () => Navigator.pop(context))),
+        const SizedBox(width: 12),
+        Expanded(
+            child: OfferButton(_saving ? 'selling'.tr : 'sell_cash'.tr,
+                large: true, color: offerOrange, onTap: _saving ? null : _sell)),
       ],
       children: [
         Wrap(

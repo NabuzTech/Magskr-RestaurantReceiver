@@ -65,15 +65,16 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// Asks for a reason (3-200 characters) and, for a correction, a signed amount.
-  Future<(int, String)?> _ask({required bool withAmount}) {
+  /// +/- popup: asks for an amount (always positive) and a reason (3-200 characters).
+  /// Returns the signed cents and the reason.
+  Future<(int, String)?> _ask({required bool add}) {
     final amount = TextEditingController();
     final reason = TextEditingController();
     return showDialog<(int, String)>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        title: Text(withAmount ? 'correction'.tr : 'void'.tr, style: offerTitleStyle),
+        title: Text(add ? 'add_balance'.tr : 'remove_balance'.tr, style: offerTitleStyle),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
@@ -81,11 +82,8 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (withAmount) OfferTextField('vc_amount_eur'.tr, amount, help: '5_adds_5_removes'.tr),
+                OfferTextField('vc_amount_eur'.tr, amount),
                 OfferTextField('reason'.tr, reason, maxLength: 200),
-                if (!withAmount)
-                  Text('really_this_cannot_be_undone_the'.tr,
-                      style: TextStyle(color: offerRed, fontSize: 12)),
               ],
             ),
           ),
@@ -94,36 +92,38 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
           TextButton(onPressed: () => Navigator.pop(context), child: Text('vc_cancel'.tr)),
           TextButton(
             onPressed: () {
-              final minor = withAmount ? toMinor(amount.text) : 0;
+              final minor = toMinor(amount.text)?.abs();
               final text = reason.text.trim();
-              if (minor == null || (withAmount && minor == 0)) {
+              if (minor == null || minor == 0) {
                 return offerError('enter_an_amount_other_than_0'.tr);
               }
               if (text.length < 3) return offerError('reason_needs_at_least_3_characters'.tr);
-              Navigator.pop(context, (minor, text));
+              Navigator.pop(context, (add ? minor : -minor, text));
             },
-            child: Text(withAmount ? 'vc_save'.tr : 'void'.tr,
-                style: TextStyle(color: withAmount ? null : offerRed)),
+            child: Text('vc_save'.tr, style: TextStyle(color: add ? const Color(0xFF15803D) : offerRed)),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _adjust() async {
-    final input = await _ask(withAmount: true);
+  Future<void> _adjust(bool add) async {
+    final input = await _ask(add: add);
     if (input == null) return;
     final (minor, reason) = input;
     await _book('adjust $minor $reason',
         (key) => _api.adjustGiftCard(widget.storeId, widget.cardId, minor, reason, key));
   }
 
-  Future<void> _void() async {
-    final input = await _ask(withAmount: false);
-    if (input == null) return;
-    await _book('void ${input.$2}',
-        (key) => _api.voidGiftCard(widget.storeId, widget.cardId, input.$2, key));
-  }
+  Widget _signButton(IconData icon, Color color, bool add) => Material(
+        color: color,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _busy ? null : () => _adjust(add),
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white)),
+        ),
+      );
 
   /// order_ref "order-78360" -> order 78360
   Future<void> _openOrder(int id) async {
@@ -146,11 +146,9 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     return OfferSheet(
       title: card?.code ?? 'gutschein'.tr,
       actions: [
-        if (card != null && !widget.readOnly && card.status != 'voided') ...[
-          OfferButton('correction'.tr, icon: Icons.tune, onTap: _busy ? null : _adjust),
-          const SizedBox(width: 8),
-          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: _busy ? null : _void),
-        ],
+        // Void is switched off for now.
+        if (card != null && !widget.readOnly && card.status != 'voided')
+          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: null),
       ],
       children: [
         if (_busy || (card == null && _error == null))
@@ -168,6 +166,18 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
             '${card.reservedMinor > 0 ? ' · ${'reserved_amount'.trParams({'amount': euro(card.reservedMinor)})}' : ''}',
             style: offerHintStyle,
           ),
+          if (!widget.readOnly && card.status != 'voided') ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _signButton(Icons.remove, offerRed, false),
+                const SizedBox(width: 24),
+                _signButton(Icons.add, const Color(0xFF15803D), true),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           if (card.expiresAt != null)
             Text('vc_valid_until_date'.trParams({'date': DateFormat('dd.MM.yyyy').format(card.expiresAt!)}),
                 style: offerHintStyle),

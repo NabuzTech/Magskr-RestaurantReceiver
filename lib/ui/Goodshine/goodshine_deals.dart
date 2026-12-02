@@ -129,10 +129,14 @@ class _GoodshineDealFormState extends State<GoodshineDealForm> {
     final locked = widget.deal?.locked ?? false;
     return OfferSheet(
       title: widget.deal == null ? 'add_deal'.tr : 'edit_deal'.tr,
+      centerActions: true,
       actions: [
-        OfferButton('vc_cancel'.tr, onTap: () => Navigator.pop(context)),
-        const SizedBox(width: 8),
-        OfferButton('vc_save'.tr, color: offerOrange, onTap: _saving ? null : _save),
+        Expanded(
+            child: OfferButton('vc_cancel'.tr, large: true, onTap: () => Navigator.pop(context))),
+        const SizedBox(width: 12),
+        Expanded(
+            child: OfferButton('vc_save'.tr,
+                large: true, color: offerOrange, onTap: _saving ? null : _save)),
       ],
       children: [
         OfferTextField('deal_price'.tr, _price,
