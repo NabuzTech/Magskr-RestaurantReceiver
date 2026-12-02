@@ -475,6 +475,8 @@ class _InvoicesState extends State<Invoices> {
         return 'PayPal';
       case 'card':
         return 'Card';
+      case 'gutschein':
+        return 'Gutschein';
       default:
         return method;
     }
@@ -491,6 +493,8 @@ class _InvoicesState extends State<Invoices> {
         return const Color(0xff003087);
       case 'card':
         return const Color(0xffEA580C);
+      case 'gutschein':
+        return const Color(0xffDB2777);
       default:
         return Colors.grey;
     }

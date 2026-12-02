@@ -15,6 +15,8 @@ Widget paymentIcon(String method, {double size = 20}) {
       ? SvgPicture.asset(svg, height: size, width: size)
       : m == 'cash'
           ? Icon(Icons.payments_rounded, size: size, color: const Color(0xFF16A34A))
-          : Text(method, style: const TextStyle(fontFamily: 'Sora', fontSize: 11, fontWeight: FontWeight.w600));
+          : m == 'gutschein'
+              ? Icon(Icons.card_giftcard_rounded, size: size, color: const Color(0xFFDB2777))
+              : Text(method, style: const TextStyle(fontFamily: 'Sora', fontSize: 11, fontWeight: FontWeight.w600));
   return Tooltip(message: method, child: child);
 }

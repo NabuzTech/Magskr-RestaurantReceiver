@@ -1,3 +1,4 @@
+import 'goodshine_model.dart';
 import 'risk_model.dart';
 class orderHistoryResponseModel {
   int? userId;
@@ -20,6 +21,12 @@ class orderHistoryResponseModel {
   Discount? discount;
   Invoice? invoice;
   Payment? payment;
+
+  GiftCardPayment? giftCardPayment;
+
+  /// Real order total, also when a Goodshine paid part of it.
+  double get total => orderTotal(
+      giftCardPayment, invoice?.totalAmount?.toDouble(), payment?.amount?.toDouble());
   ShippingAddress? shippingAddress;
   String? billingAddress;
   List<TaxSummary>? taxSummary;
@@ -85,6 +92,7 @@ class orderHistoryResponseModel {
     discount = json['discount'] != null ? Discount.fromJson(json['discount'] as Map<String, dynamic>) : null;
     invoice = json['invoice'] != null ? Invoice.fromJson(json['invoice'] as Map<String, dynamic>) : null;
     payment = json['payment'] != null ? Payment.fromJson(json['payment'] as Map<String, dynamic>) : null;
+    giftCardPayment = GiftCardPayment.maybe(json['gift_card_payment']);
     shippingAddress = json['shipping_address'] != null
         ? ShippingAddress.fromJson(json['shipping_address'] as Map<String, dynamic>)
         : null;
@@ -109,6 +117,7 @@ class orderHistoryResponseModel {
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
+    data['gift_card_payment'] = giftCardPayment?.toJson();
     data['user_id'] = userId;
     data['discount_id'] = discountId;
     data['coupon_code'] = couponCode;

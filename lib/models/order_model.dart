@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'BruttoSummary.dart';
 import 'Discount.dart';
+import 'goodshine_model.dart';
 import 'Invoice.dart';
 import 'OrderItem.dart';
 import 'OrderUser.dart';
@@ -35,6 +36,12 @@ class Order {
   Invoice? invoice;
   Payment? payment;
   int? code;
+
+  GiftCardPayment? giftCardPayment;
+
+  /// Real order total, also when a Goodshine paid part of it.
+  double get total => orderTotal(
+      giftCardPayment, invoice?.totalAmount?.toDouble(), payment?.amount?.toDouble());
   String? mess;
   ShippingAddress? shipping_address;
   List<TaxSummary>? taxSummary;
@@ -73,6 +80,7 @@ class Order {
     this.guestShippingJson,
     this.isLocalOrder,
     this.risk,
+    this.giftCardPayment,
   });
 
   Order.withError({
@@ -128,6 +136,7 @@ class Order {
       json["guest_shipping_json"] != null ? GuestShippingJson.fromJson(json["guest_shipping_json"]) : null,
       isLocalOrder: json["is_local_order"] ?? false,
       risk: Risk.maybe(json["risk"]),
+      giftCardPayment: GiftCardPayment.maybe(json["gift_card_payment"]),
     );
   }
 
@@ -155,6 +164,7 @@ class Order {
         "discount": discount?.toJson(),
         "invoice": invoice?.toJson(),
         "payment": payment?.toJson(),
+        "gift_card_payment": giftCardPayment?.toJson(),
         "shipping_address": shipping_address?.toJson(),
         "tax_summary": taxSummary?.map((x) => x.toJson()).toList(),
         "brutto_netto_summary":

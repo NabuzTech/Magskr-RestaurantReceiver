@@ -481,7 +481,7 @@ class _DeleteOrderState extends State<DeleteOrder> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(children: [
-                  Text('${'currency'.tr} ${formatAmount(order.payment?.amount ?? 0)}',
+                  Text('${'currency'.tr} ${formatAmount(order.total)}',
                       style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: 'Sora', fontSize: 16)),
                   if ((order.payment?.paymentMethod ?? '').isNotEmpty) ...[
                     const SizedBox(width: 6),

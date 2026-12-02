@@ -1,7 +1,13 @@
+import 'dart:ui';
+import 'package:get/get.dart' hide FormData, MultipartFile;
+import 'package:food_receiver/utils/AppTranslations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_receiver/models/offers_model.dart';
 
 void main() {
+  Get.addTranslations(AppTranslations().keys);
+  Get.locale = const Locale('en');
+
   test('euros/percent convert to cents/basis points and back', () {
     expect(toMinor('5'), 500);
     expect(toMinor('8,90'), 890);

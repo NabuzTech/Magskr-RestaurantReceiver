@@ -1,6 +1,7 @@
 import '../../../customView/risk_badge.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../models/goodshine_model.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -494,6 +495,9 @@ class _SuperAdminOrderDetailState extends State<SuperAdminOrderDetail> {
                     _amountRow('grand_total'.tr,
                         "${'currency'.tr} ${formatAmount(grandTotal)}",
                         bold: true, valueColor: const Color(0xFF16A34A)),
+                    for (final row in gutscheinRows(o.giftCardPayment,
+                        o.payment?.paymentMethod, o.payment?.amount?.toDouble()))
+                      _amountRow(row.label, row.amount == null ? '' : signedEuro(row.amount!)),
                   ],
                 ),
               ),

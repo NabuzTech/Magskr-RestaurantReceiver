@@ -1,3 +1,4 @@
+import 'goodshine_model.dart';
 class GetCustomerOrderDetails {
   String? source;
   int? userId;
@@ -18,6 +19,12 @@ class GetCustomerOrderDetails {
   Discount? discount;
   Invoice? invoice;
   Payment? payment;
+
+  GiftCardPayment? giftCardPayment;
+
+  /// Real order total, also when a Goodshine paid part of it.
+  double get total => orderTotal(
+      giftCardPayment, invoice?.totalAmount?.toDouble(), payment?.amount?.toDouble());
   ShippingAddress? shippingAddress;
   dynamic billingAddress;  // Changed from Null? to dynamic
   List<TaxSummary>? taxSummary;
@@ -80,6 +87,7 @@ class GetCustomerOrderDetails {
     json['invoice'] != null ? new Invoice.fromJson(json['invoice']) : null;
     payment =
     json['payment'] != null ? new Payment.fromJson(json['payment']) : null;
+    giftCardPayment = GiftCardPayment.maybe(json['gift_card_payment']);
     shippingAddress = json['shipping_address'] != null
         ? ShippingAddress.fromJson(json['shipping_address']) : null;
     billingAddress = json['billing_address'];
@@ -102,6 +110,7 @@ class GetCustomerOrderDetails {
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = new Map<String, dynamic>();
+    data['gift_card_payment'] = giftCardPayment?.toJson();
     data['source'] = this.source;
     data['user_id'] = this.userId;
     data['discount_id'] = this.discountId;

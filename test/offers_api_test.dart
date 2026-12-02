@@ -1,3 +1,4 @@
+import 'package:food_receiver/utils/AppTranslations.dart';
 // Runs the real CallService and Offers screens against a local fake server,
 // so every method, path, header and body is checked without touching real data.
 import 'dart:convert';
@@ -80,6 +81,9 @@ Object respond(String method, String path) {
 }
 
 void main() {
+  Get.addTranslations(AppTranslations().keys);
+  Get.locale = const Locale('en');
+
   late HttpServer server;
 
   setUpAll(() async {
@@ -191,7 +195,8 @@ void main() {
     tester.view.physicalSize = const Size(400, 6000); // whole form on screen
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(GetMaterialApp(home: Scaffold(body: sheet)));
+    await tester.pumpWidget(GetMaterialApp(
+        translations: AppTranslations(), locale: Get.locale, home: Scaffold(body: sheet)));
   }
 
   /// Lets real network answers arrive inside a widget test.
@@ -260,7 +265,7 @@ void main() {
   testWidgets('every benefit and "applies to" can be selected without errors', (tester) async {
     await open(tester, OfferForm(storeId: '13', menu: OfferMenu()));
     var current = 'Percentage off';
-    for (final next in ['Amount off', 'Fixed price', 'Free delivery', 'Buy X get Y', 'Percentage off']) {
+    for (final next in ['Amount off', 'Fixed price', 'Free Delivery', 'Buy X get Y', 'Percentage off']) {
       await choose(tester, current, next);
       expect(tester.takeException(), isNull, reason: next);
       current = next;
@@ -323,7 +328,7 @@ void main() {
 
     await tester.tap(find.text('SUMMER5'));
     await settle(tester);
-    expect(find.text('issued'), findsOneWidget);
+    expect(find.text('Issued'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 

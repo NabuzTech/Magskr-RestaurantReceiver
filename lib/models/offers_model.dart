@@ -1,3 +1,5 @@
+import 'package:get/get.dart' show Trans;
+
 // Models for the voucher server (/offers/store/...).
 // Money is in cents, percentages in basis points (2000 = 20 %), response times in Unix seconds.
 
@@ -216,18 +218,20 @@ class Offer {
   /// "€5.00 off whole cart", "10% off whole cart", "Buy 1 get 1 free"
   String get summary {
     final on = switch (appliesTo) {
-      'cart' => 'whole cart',
-      'delivery' => 'delivery',
-      _ => 'items',
+      'cart' => 'whole_cart'.tr,
+      'delivery' => 'vc_delivery'.tr,
+      _ => 'items'.tr,
     };
     final euros = '€${(value / 100).toStringAsFixed(2)}';
+    String off(String amount) => 'value_off_on'.trParams({'value': amount, 'on': on});
     return switch (benefit) {
-      'percent' => '${fromMinor(value)}% off $on',
-      'fixed_off' => '$euros off $on',
-      'fixed_price' => 'Fixed price $euros',
-      'free_delivery' => 'Free delivery',
-      'buy_x_get_y' =>
-        'Buy $buyQty get $getQty ${value == 10000 ? 'free' : '${fromMinor(value)}% off'}',
+      'percent' => off('${fromMinor(value)}%'),
+      'fixed_off' => off(euros),
+      'fixed_price' => 'fixed_price_price'.trParams({'price': euros}),
+      'free_delivery' => 'free_delivery'.tr,
+      'buy_x_get_y' => value == 10000
+          ? 'buy_buy_get_get_free'.trParams({'buy': '$buyQty', 'get': '$getQty'})
+          : 'buy_buy_get_get_at_percent'.trParams({'buy': '$buyQty', 'get': '$getQty', 'percent': fromMinor(value)}),
       _ => benefit,
     };
   }

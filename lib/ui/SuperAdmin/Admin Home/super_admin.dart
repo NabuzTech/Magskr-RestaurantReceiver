@@ -375,7 +375,7 @@ class _SuperAdminState extends State<SuperAdmin> {
               order.guestShippingJson?.customerName?.toLowerCase() ?? '';
           String phone = order.shippingAddress?.phone?.toLowerCase() ??
               order.guestShippingJson?.phone?.toLowerCase() ?? '';
-          String amount = order.payment?.amount?.toString() ?? '';
+          String amount = order.total.toString();
 
           return orderNumber.contains(query) ||
               storeName.contains(query) ||
@@ -749,7 +749,7 @@ class _SuperAdminState extends State<SuperAdmin> {
               children: [
                 Row(children: [
                   Text(
-                    '${'currency'.tr} ${formatAmount(order.payment?.amount ?? 0)}',
+                    '${'currency'.tr} ${formatAmount(order.total)}',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: 'Sora', fontSize: 16),
                   ),
                   if ((order.payment?.paymentMethod ?? '').isNotEmpty) ...[
@@ -1184,7 +1184,7 @@ class _SuperAdminState extends State<SuperAdmin> {
         .toList();
     setState(() {
       _totalOrdersCount = accepted.length;
-      _totalSalesAmount = accepted.fold(0.0, (sum, o) => sum + (o.payment?.amount ?? 0));
+      _totalSalesAmount = accepted.fold(0.0, (sum, o) => sum + o.total);
     });
   }
 

@@ -1178,7 +1178,7 @@ class _PosPortraitState extends State<PosPortrait> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${"currency".tr} ${controller.formatAmount(order.payment?.amount ?? 0)}',
+                  '${"currency".tr} ${controller.formatAmount(order.total)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,

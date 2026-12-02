@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -106,18 +107,18 @@ class _OffersState extends State<Offers> {
   }
 
   Future<void> _toggleSystem(bool enabled) async {
-    final title = enabled ? 'Switch on' : 'Switch off';
+    final title = enabled ? 'Switch on' : 'switch_off'.tr;
     final message = enabled
-        ? 'Use the new offer system for this store? Old coupon codes will stop working.'
-        : 'Go back to the old coupon system for this store?';
+        ? 'use_the_new_offer_system_for'.tr
+        : 'go_back_to_the_old_coupon'.tr;
     if (!await offerConfirm(context, title, message)) return;
     await _run(() => _api.setOfferStatus(_storeId, enabled));
   }
 
   Future<void> _changeState(Offer offer, String action) async {
     if (action == 'archive' &&
-        !await offerConfirm(context, 'Archive',
-            'Archive "${offer.name}"? Its codes stop working. This cannot be undone.')) {
+        !await offerConfirm(context, 'archive'.tr,
+            'archive_name_its_codes_stop_working'.trParams({'name': offer.name}))) {
       return;
     }
     await _run(() => _api.changeOfferState(_storeId, offer.id!, action));
@@ -156,7 +157,7 @@ class _OffersState extends State<Offers> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
               children: [
-                const Text('Offers & codes', style: offerTitleStyle),
+                Text('offers_codes'.tr, style: offerTitleStyle),
                 const SizedBox(height: 10),
                 if (_status != null) _statusCard(_status!),
                 if (_status?.vouchersEnabled == true) ..._filterBar(),
@@ -167,9 +168,9 @@ class _OffersState extends State<Offers> {
                 else if (_error != null)
                   _message(_error!, retry: true)
                 else if (_status?.vouchersEnabled != true)
-                  _message('The new offer system is not switched on for this store.')
+                  _message('the_new_offer_system_is_not'.tr)
                 else if (_offers.isEmpty)
-                  _message(_archived ? 'No archived offers.' : 'No offers yet.')
+                  _message(_archived ? 'No archived offers.' : 'no_offers_yet'.tr)
                 else
                   for (final offer in _offers) _offerCard(offer),
               ],
@@ -190,7 +191,7 @@ class _OffersState extends State<Offers> {
         child: Column(
           children: [
             Text(text, textAlign: TextAlign.center, style: offerHintStyle.copyWith(fontSize: 13)),
-            if (retry) ...[const SizedBox(height: 12), OfferButton('Try again', onTap: _load)],
+            if (retry) ...[const SizedBox(height: 12), OfferButton('try_again'.tr, onTap: _load)],
           ],
         ),
       );
@@ -213,14 +214,14 @@ class _OffersState extends State<Offers> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('New offer system for this store', style: offerLabelStyle),
+                Text('new_offer_system_for_this_store'.tr, style: offerLabelStyle),
                 Text(
                   status.lastError ??
                       (!status.serviceConfigured
-                          ? 'Voucher server is not configured.'
+                          ? 'voucher_server_is_not_configured'.tr
                           : status.synced
-                              ? 'In sync with the voucher server.'
-                              : 'Syncing with the voucher server…'),
+                              ? 'in_sync_with_the_voucher_server'.tr
+                              : 'syncing_with_the_voucher_server'.tr),
                   style: offerHintStyle,
                 ),
               ],
@@ -237,9 +238,9 @@ class _OffersState extends State<Offers> {
   List<Widget> _filterBar() => [
         SegmentedButton<bool>(
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('Active & paused')),
-            ButtonSegment(value: true, label: Text('Archived')),
+          segments: [
+            ButtonSegment(value: false, label: Text('active_paused'.tr)),
+            ButtonSegment(value: true, label: Text('archived'.tr)),
           ],
           selected: {_archived},
           onSelectionChanged: (s) {
@@ -253,7 +254,7 @@ class _OffersState extends State<Offers> {
             Expanded(
               child: OfferDropdown<String>(
                 value: _trigger,
-                options: const {'': 'All offers', 'auto': 'Automatic deals', 'code': 'Code offers'},
+                options: {'': 'all_offers'.tr, 'auto': 'automatic_deals'.tr, 'code': 'code_offers'.tr},
                 onChanged: (v) {
                   _trigger = v;
                   _load();
@@ -262,7 +263,7 @@ class _OffersState extends State<Offers> {
             ),
             if (!_readOnly) ...[
               const SizedBox(width: 8),
-              OfferButton('New offer',
+              OfferButton('new_offer'.tr,
                   icon: Icons.add, color: offerOrange, onTap: () => _openForm()),
             ],
           ],
@@ -278,14 +279,14 @@ class _OffersState extends State<Offers> {
     };
     final date = DateFormat('dd.MM.yy');
     final campaign = offer.startsAt == null && offer.endsAt == null
-        ? 'No limit'
+        ? 'no_limit'.tr
         : '${offer.startsAt == null ? '…' : date.format(offer.startsAt!)} – '
             '${offer.endsAt == null ? '…' : date.format(offer.endsAt!)}';
     final appliesOn = switch (offer.appliesTo) {
-      'cart' => 'Whole cart',
-      'delivery' => 'Delivery fee',
+      'cart' => 'vc_whole_cart'.tr,
+      'delivery' => 'delivery_fee'.tr,
       _ => offer.targets.isEmpty
-          ? 'All menu items'
+          ? 'all_menu_items'.tr
           : offer.targets.map(_menu.describe).join(', '),
     };
 
@@ -317,35 +318,35 @@ class _OffersState extends State<Offers> {
               ),
             ),
             const SizedBox(width: 8),
-            OfferChip(offer.status.capitalizeFirstLetter(), color: statusColor),
+            OfferChip('vstatus_${offer.status}'.tr, color: statusColor),
           ],
         ),
         const SizedBox(height: 4),
-        row('Offer', offer.summary),
-        row('Applies on', appliesOn),
-        row('Type', offer.trigger == 'code' ? 'Code' : 'Automatic'),
-        row('Min order',
+        row('offer'.tr, offer.summary),
+        row('applies_on'.tr, appliesOn),
+        row('type'.tr, offer.trigger == 'code' ? 'Code' : 'automatic'.tr),
+        row('vc_min_order'.tr,
             offer.minSpendMinor == 0 ? '—' : '€${(offer.minSpendMinor / 100).toStringAsFixed(2)}'),
-        row('Campaign', campaign),
+        row('campaign'.tr, campaign),
         const SizedBox(height: 10),
         Wrap(
           alignment: WrapAlignment.end,
           spacing: 8,
           children: [
             if (offer.trigger == 'code')
-              OfferButton('Codes',
+              OfferButton('codes'.tr,
                   icon: Icons.confirmation_number_outlined,
                   onTap: () => showOfferSheet(context,
                       OfferCodes(storeId: _storeId, offer: offer, readOnly: _readOnly))),
             if (!_readOnly && offer.status != 'archived') ...[
-              OfferButton('Edit', icon: Icons.edit_outlined, onTap: () => _openForm(offer)),
+              OfferButton('vc_edit'.tr, icon: Icons.edit_outlined, onTap: () => _openForm(offer)),
               offer.status == 'paused'
-                  ? OfferButton('Resume',
+                  ? OfferButton('resume'.tr,
                       icon: Icons.play_arrow_outlined,
                       onTap: () => _changeState(offer, 'resume'))
-                  : OfferButton('Pause',
+                  : OfferButton('pause'.tr,
                       icon: Icons.pause, onTap: () => _changeState(offer, 'pause')),
-              OfferButton('Archive',
+              OfferButton('archive'.tr,
                   icon: Icons.archive_outlined,
                   color: offerRed,
                   onTap: () => _changeState(offer, 'archive')),
@@ -357,6 +358,3 @@ class _OffersState extends State<Offers> {
   }
 }
 
-extension on String {
-  String capitalizeFirstLetter() => isEmpty ? this : this[0].toUpperCase() + substring(1);
-}

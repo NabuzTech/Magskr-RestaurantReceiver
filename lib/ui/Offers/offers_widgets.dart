@@ -8,7 +8,7 @@ const offerTitleStyle = TextStyle(fontFamily: 'Sora', fontSize: 16, fontWeight: 
 const offerLabelStyle = TextStyle(fontFamily: 'Sora', fontSize: 12, fontWeight: FontWeight.w700);
 const offerHintStyle = TextStyle(fontFamily: 'Sora', fontSize: 11, color: Colors.black54);
 
-void offerError(Object e) => Get.snackbar('Error', e.toString(),
+void offerError(Object e) => Get.snackbar('error'.tr, e.toString(),
     backgroundColor: offerRed, colorText: Colors.white, snackPosition: SnackPosition.BOTTOM);
 
 Future<bool> offerConfirm(BuildContext context, String title, String message) async =>
@@ -19,7 +19,7 @@ Future<bool> offerConfirm(BuildContext context, String title, String message) as
         title: Text(title, style: offerTitleStyle),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('vc_cancel'.tr)),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(title, style: const TextStyle(color: offerRed))),

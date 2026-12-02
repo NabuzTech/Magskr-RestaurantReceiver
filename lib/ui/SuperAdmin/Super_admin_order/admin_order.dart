@@ -753,7 +753,7 @@ class _AdminOrderState extends State<AdminOrder>
                                             Row(children: [
                                               Text(
                                                 order.payment != null
-                                                    ? '${'currency'.tr} ${formatAmount(order.payment!.amount ?? 0)}'
+                                                    ? '${'currency'.tr} ${formatAmount(order.total)}'
                                                     : '${'currency'.tr} ${formatAmount(0)}',
                                                 style: const TextStyle(
                                                     fontWeight: FontWeight.w800,

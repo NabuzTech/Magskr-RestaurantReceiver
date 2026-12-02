@@ -1,3 +1,5 @@
+import '../models/goodshine_model.dart';
+import 'AppTranslations.dart';
 import 'package:esc_pos_printer/esc_pos_printer.dart';
 import 'package:esc_pos_utils/esc_pos_utils.dart';
 import 'package:flutter/material.dart';
@@ -70,7 +72,8 @@ class PrinterHelperEnglish {
     final dateTimeStr = '${now.day}/${now.month}/${now.year},'
         ' ${now.hour}:${now.minute.toString().padLeft(2, '0')}';
 
-    var amount = order.invoice?.totalAmount ?? 0.0;
+    var amount = order.invoice?.totalAmount ??
+        (order.giftCardPayment == null ? 0.0 : order.total);
     var discount = order.invoice?.discount_amount ?? 0.0;
     var delFee = order.invoice?.delivery_fee ?? 0.0;
     final subtotal = order.items?.fold<double>(0, (sum, item) {
@@ -187,6 +190,15 @@ class PrinterHelperEnglish {
       right: formatAmount(amount),
       note: '',
     );
+    for (final row in gutscheinRows(order.giftCardPayment,
+        order.payment?.paymentMethod, order.payment?.amount?.toDouble())) {
+      _printItemWithNote(
+        printer: printer,
+        left: row.amount == null ? row.label : '${row.label}:',
+        right: row.amount == null ? '' : formatAmount(row.amount!),
+        note: '',
+      );
+    }
     printer.hr();
 
     printer.text("${'invoice_number'.tr}:  ${order.invoice?.invoiceNumber ?? ''}",
@@ -466,7 +478,8 @@ class PrinterHelperEnglish {
         final dateTimeStr =
             '${now.day}.${now.month}.${now.year}, ${now.hour}:${now.minute.toString().padLeft(2, '0')}';
 
-        var amount = order.invoice?.totalAmount ?? 0.0;
+        var amount = order.invoice?.totalAmount ??
+        (order.giftCardPayment == null ? 0.0 : order.total);
         var discount = order.invoice?.discount_amount ?? 0.0;
         var delFee = order.invoice?.delivery_fee ?? 0.0;
         String guestAddress = order.guestShippingJson?.line1?.toString() ?? '';
@@ -587,6 +600,18 @@ class PrinterHelperEnglish {
           right: formatAmount(amount),
           note: '',
         );
+        for (final row in gutscheinRows(order.giftCardPayment,
+            order.payment?.paymentMethod, order.payment?.amount?.toDouble(), (key) {
+          final all = AppTranslations().keys;
+          return all[savedLocale]?[key] ?? all['de']![key]!;
+        })) {
+          _printItemWithNote(
+            printer: printer,
+            left: row.amount == null ? row.label : '${row.label}:',
+            right: row.amount == null ? '' : formatAmount(row.amount!),
+            note: '',
+          );
+        }
         printer.hr();
 
         printer.text(
@@ -710,7 +735,8 @@ class PrinterHelperEnglish {
     final dateTimeStr = '${now.day}/${now.month}/${now.year},'
         ' ${now.hour}:${now.minute.toString().padLeft(2, '0')}';
 
-    var amount = order.invoice?.totalAmount ?? 0.0;
+    var amount = order.invoice?.totalAmount ??
+        (order.giftCardPayment == null ? 0.0 : order.total);
     var discount = order.invoice?.discountAmount ?? 0.0;
     var delFee = order.invoice?.deliveryFee ?? 0.0;
     String guestAddress = order.guestShippingJson?.line1?.toString() ?? '';
@@ -829,6 +855,15 @@ class PrinterHelperEnglish {
       right: formatAmount(amount),
       note: '',
     );
+    for (final row in gutscheinRows(order.giftCardPayment,
+        order.payment?.paymentMethod, order.payment?.amount?.toDouble())) {
+      _printItemWithNote(
+        printer: printer,
+        left: row.amount == null ? row.label : '${row.label}:',
+        right: row.amount == null ? '' : formatAmount(row.amount!),
+        note: '',
+      );
+    }
     printer.hr();
 
     printer.text("${'invoice_number'.tr}:  ${order.invoice?.invoiceNumber ?? ''}",

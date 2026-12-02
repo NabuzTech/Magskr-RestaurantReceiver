@@ -299,7 +299,7 @@ class _StoreOwnerStoresState extends State<StoreOwnerStores> {
           String phone = order.shippingAddress?.phone?.toLowerCase() ??
               order.guestShippingJson?.phone?.toLowerCase() ??
               '';
-          String amount = order.payment?.amount?.toString() ?? '';
+          String amount = order.total.toString();
           return orderNumber.contains(query) ||
               storeName.contains(query) ||
               customerName.contains(query) ||
@@ -695,7 +695,7 @@ class _StoreOwnerStoresState extends State<StoreOwnerStores> {
               children: [
                 Row(children: [
                   Text(
-                    '${'currency'.tr} ${formatAmount(order.payment?.amount ?? 0)}',
+                    '${'currency'.tr} ${formatAmount(order.total)}',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: 'Sora', fontSize: 16),
                   ),
                   if ((order.payment?.paymentMethod ?? '').isNotEmpty) ...[

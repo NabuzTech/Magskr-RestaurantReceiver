@@ -2316,7 +2316,7 @@ class _OrderScreenState extends State<OrderScreenNew>
                                                       if (order.payment == null) {
                                                         return '${'currency'.tr} ${formatAmount(0)}';
                                                       }
-                                                      final rawAmount = order.payment!.amount ?? 0;
+                                                      final rawAmount = order.total;
                                                       return '${'currency'.tr} ${formatAmount(rawAmount)}';
                                                     }(),
                                                     style: const TextStyle(

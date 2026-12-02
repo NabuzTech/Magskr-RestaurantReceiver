@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile;
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,7 +11,7 @@ import '../../models/get_store_products_response_model.dart';
 import '../../models/offers_model.dart';
 import 'offers_widgets.dart';
 
-const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 /// Store menu, used to name targets and to pick them.
 class OfferMenu {
@@ -34,9 +35,13 @@ class OfferMenu {
       };
 
   String describe(OfferTarget t) {
-    final type = t.type[0].toUpperCase() + t.type.substring(1);
-    return '${t.exclude ? 'Not ' : t.role == 'get' ? 'Get ' : ''}'
-        '$type: ${options(t.type)[t.id] ?? '#${t.id}'}';
+    final type = switch (t.type) {
+      'category' => 'category'.tr,
+      'product' => 'product'.tr,
+      _ => 'vc_variant'.tr,
+    };
+    final prefix = t.exclude ? '${'not'.tr} ' : (t.role == 'get' ? '${'get'.tr} ' : '');
+    return '$prefix$type: ${options(t.type)[t.id] ?? '#${t.id}'}';
   }
 }
 
@@ -138,16 +143,16 @@ class _OfferFormState extends State<OfferForm> {
 
     // A typo must not silently become "none" or "unlimited".
     for (final (label, controller, parse) in [
-      ('Discount value', _value, toMinor),
-      ('Minimum order value', _minSpend, toMinor),
-      if (_o.benefit == 'percent') ('Maximum discount', _maxDiscount, toMinor),
-      if (isCode) ('Total uses', _totalUses, int.tryParse),
-      if (isCode) ('Uses per customer', _perCustomer, int.tryParse),
-      ('Priority', _priority, int.tryParse),
-      if (isBxgy) ('Max times per order', _maxApplications, int.tryParse),
+      ('discount_value'.tr, _value, toMinor),
+      ('minimum_order_value'.tr, _minSpend, toMinor),
+      if (_o.benefit == 'percent') ('maximum_discount'.tr, _maxDiscount, toMinor),
+      if (isCode) ('total_uses'.tr, _totalUses, int.tryParse),
+      if (isCode) ('uses_per_customer'.tr, _perCustomer, int.tryParse),
+      ('priority'.tr, _priority, int.tryParse),
+      if (isBxgy) ('max_times_per_order'.tr, _maxApplications, int.tryParse),
     ]) {
       if (controller.text.trim().isNotEmpty && parse(controller.text.trim()) == null) {
-        return '$label is not a valid number';
+        return 'field_is_not_a_valid_number'.trParams({'field': label});
       }
     }
 
@@ -167,26 +172,26 @@ class _OfferFormState extends State<OfferForm> {
         ? <OfferTarget>[]
         : _o.targets.where((t) => isBxgy || t.role != 'get').toList();
 
-    if (_o.name.isEmpty) return 'Name is required';
-    if (_o.benefit != 'free_delivery' && _o.value <= 0) return 'Enter the discount value';
-    if ((_o.benefit == 'percent' || isBxgy) && _o.value > 10000) return 'Percent cannot be above 100';
+    if (_o.name.isEmpty) return 'name_is_required'.tr;
+    if (_o.benefit != 'free_delivery' && _o.value <= 0) return 'enter_the_discount_value'.tr;
+    if ((_o.benefit == 'percent' || isBxgy) && _o.value > 10000) return 'percent_cannot_be_above_100'.tr;
     if (_o.benefit == 'percent' && _o.appliesTo == 'cart' && _o.maxDiscountMinor == null) {
-      return 'A cart percentage needs a maximum discount';
+      return 'a_cart_percentage_needs_a_maximum'.tr;
     }
-    if (isBxgy && (_o.buyQty == null || _o.getQty == null)) return 'Enter buy and get quantity';
+    if (isBxgy && (_o.buyQty == null || _o.getQty == null)) return 'enter_buy_and_get_quantity'.tr;
     if (_o.benefit == 'fixed_price' && !targets.any((t) => !t.exclude)) {
-      return 'A fixed price needs at least one item';
+      return 'a_fixed_price_needs_at_least'.tr;
     }
-    if (_o.priority < -1000 || _o.priority > 1000) return 'Priority must be -1000 to 1000';
+    if (_o.priority < -1000 || _o.priority > 1000) return 'priority_must_be_1000_to_1000'.tr;
     if (_o.startsAt != null && _o.endsAt != null && !_o.startsAt!.isBefore(_o.endsAt!)) {
-      return 'Start must be before end';
+      return 'start_must_be_before_end'.tr;
     }
-    if (_o.schedules.any((s) => s.start == s.end)) return 'Weekly time: start and end are equal';
+    if (_o.schedules.any((s) => s.start == s.end)) return 'weekly_time_start_and_end_are'.tr;
     if (_o.dates.map((d) => d.date).toSet().length != _o.dates.length) {
-      return 'Each special date can only be used once';
+      return 'each_special_date_can_only_be'.tr;
     }
     if (_o.dates.any((d) => (d.start == null) != (d.end == null))) {
-      return 'Special date: set both times or neither';
+      return 'special_date_set_both_times_or'.tr;
     }
     _o.targets = targets;
     return null;
@@ -221,99 +226,99 @@ class _OfferFormState extends State<OfferForm> {
     final isCode = _o.trigger == 'code';
     final isBxgy = _o.benefit == 'buy_x_get_y';
     final valueLabel = switch (_o.benefit) {
-      'percent' => 'Percent off *',
-      'fixed_off' => 'Amount off (€) *',
-      'fixed_price' => 'New price (€) *',
-      _ => 'Discount on "get" items (%) *',
+      'percent' => 'percent_off'.tr,
+      'fixed_off' => 'amount_off_eur'.tr,
+      'fixed_price' => 'new_price_eur'.tr,
+      _ => 'discount_on_get_items_percent'.tr,
     };
 
     return OfferSheet(
-      title: _isEdit ? 'Edit offer' : 'New offer',
+      title: _isEdit ? 'Edit offer' : 'new_offer'.tr,
       actions: [
-        OfferButton('Cancel', onTap: () => Navigator.pop(context)),
+        OfferButton('vc_cancel'.tr, onTap: () => Navigator.pop(context)),
         const SizedBox(width: 8),
         OfferButton(
-          _saving ? 'Saving…' : (_isEdit ? 'Save changes' : 'Create offer'),
+          _saving ? 'saving'.tr : (_isEdit ? 'Save changes' : 'create_offer'.tr),
           color: offerOrange,
           onTap: _saving ? null : _save,
         ),
       ],
       children: [
-        OfferTextField('Name *', _name,
-            hint: 'Pizza Happy Hour',
-            help: 'Shown on receipts and in the cart.',
+        OfferTextField('vc_name'.tr, _name,
+            hint: 'pizza_happy_hour'.tr,
+            help: 'shown_on_receipts_and_in_the'.tr,
             maxLength: 120),
-        OfferTextField('Badge label', _label,
-            hint: '-20%', help: 'Short text on the menu.', maxLength: 40),
-        OfferTextField('Description', _description,
-            hint: 'Buy any 2 pizzas, the cheapest third one is free. Mon–Thu only.',
-            help: 'Shown to customers with the offer. Optional.',
+        OfferTextField('badge_label'.tr, _label,
+            hint: '-20%', help: 'short_text_on_the_menu'.tr, maxLength: 40),
+        OfferTextField('vc_description'.tr, _description,
+            hint: 'buy_any_2_pizzas_the_cheapest'.tr,
+            help: 'shown_to_customers_with_the_offer'.tr,
             maxLines: 3,
             maxLength: 500),
         OfferField(
-          'How it applies',
-          help: _triggerLocked ? 'Cannot change: this offer already has codes.' : null,
+          'how_it_applies'.tr,
+          help: _triggerLocked ? 'cannot_change_this_offer_already_has'.tr : null,
           child: OfferDropdown<String>(
             value: _o.trigger,
-            options: const {'auto': 'Automatically', 'code': 'Only with a code'},
+            options: {'auto': 'automatically'.tr, 'code': 'only_with_a_code'.tr},
             onChanged: _triggerLocked ? null : (v) => setState(() => _o.trigger = v),
           ),
         ),
         OfferField(
-          'Benefit',
+          'benefit'.tr,
           child: OfferDropdown<String>(
             value: _o.benefit,
-            options: const {
-              'percent': 'Percentage off',
-              'fixed_off': 'Amount off',
-              'fixed_price': 'Fixed price',
-              'free_delivery': 'Free delivery',
-              'buy_x_get_y': 'Buy X get Y',
+            options: {
+              'percent': 'percentage_off'.tr,
+              'fixed_off': 'amount_off'.tr,
+              'fixed_price': 'fixed_price'.tr,
+              'free_delivery': 'free_delivery'.tr,
+              'buy_x_get_y': 'buy_x_get_y'.tr,
             },
             onChanged: _setBenefit,
           ),
         ),
         OfferField(
-          'Applies to',
+          'applies_to'.tr,
           child: OfferDropdown<String>(
             value: _o.appliesTo,
             options: {
               for (final a in _allowedAppliesTo)
-                a: const {'item': 'Menu items', 'cart': 'Whole cart', 'delivery': 'Delivery fee'}[a]!
+                a: const {'item': 'menu_items', 'cart': 'vc_whole_cart', 'delivery': 'delivery_fee'}[a]!.tr
             },
             onChanged: (v) => setState(() => _o.appliesTo = v),
           ),
         ),
         if (isBxgy) ...[
-          OfferTextField('Buy quantity *', _buyQty),
-          OfferTextField('Get quantity *', _getQty),
+          OfferTextField('buy_quantity'.tr, _buyQty),
+          OfferTextField('get_quantity'.tr, _getQty),
         ],
         if (_o.benefit != 'free_delivery') OfferTextField(valueLabel, _value),
         if (isBxgy)
-          OfferTextField('Max times per order', _maxApplications, help: 'Empty = unlimited.'),
-        OfferTextField('Minimum order value (€)', _minSpend, help: 'Empty = none.'),
+          OfferTextField('max_times_per_order'.tr, _maxApplications, help: 'empty_unlimited'.tr),
+        OfferTextField('minimum_order_value_eur'.tr, _minSpend, help: 'empty_none'.tr),
         if (_o.benefit == 'percent')
-          OfferTextField('Maximum discount (€)', _maxDiscount, help: 'Required for a whole-cart percentage.'),
+          OfferTextField('maximum_discount_eur'.tr, _maxDiscount, help: 'required_for_a_whole_cart_percentage'.tr),
         if (isCode) ...[
-          OfferTextField('Total uses', _totalUses, help: 'Empty = unlimited.'),
-          OfferTextField('Uses per customer', _perCustomer, help: 'If set, guests cannot use this offer.'),
+          OfferTextField('total_uses'.tr, _totalUses, help: 'empty_unlimited'.tr),
+          OfferTextField('uses_per_customer'.tr, _perCustomer, help: 'if_set_guests_cannot_use_this'.tr),
         ],
-        _dateTimeField('Starts', _o.startsAt, (v) => _o.startsAt = v),
-        _dateTimeField('Ends', _o.endsAt, (v) => _o.endsAt = v),
-        OfferTextField('Priority', _priority, help: '-1000 to 1000. Higher wins between equal offers.'),
+        _dateTimeField('starts'.tr, _o.startsAt, (v) => _o.startsAt = v),
+        _dateTimeField('ends'.tr, _o.endsAt, (v) => _o.endsAt = v),
+        OfferTextField('priority'.tr, _priority, help: '1000_to_1000_higher_wins_between'.tr),
         OfferField(
-          'Order types',
-          help: 'None ticked = all order types.',
+          'order_types'.tr,
+          help: 'none_ticked_all_order_types'.tr,
           child: Wrap(
             spacing: 8,
             children: [
               for (final type in const {
-                'delivery': 'Delivery',
-                'collection': 'Collection',
-                'dine_in': 'Dine-in',
+                'delivery': 'delivery',
+                'collection': 'vc_collection',
+                'dine_in': 'vc_dine_in',
               }.entries)
                 FilterChip(
-                  label: Text(type.value, style: const TextStyle(fontSize: 12)),
+                  label: Text(type.value.tr, style: const TextStyle(fontSize: 12)),
                   backgroundColor: Colors.white,
                   selectedColor: offerOrange.withValues(alpha: 0.15),
                   selected: _o.orderTypes?.contains(type.key) ?? false,
@@ -329,7 +334,7 @@ class _OfferFormState extends State<OfferForm> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           activeTrackColor: offerOrange,
-          title: const Text('Can be combined with codes and other deals',
+          title: Text('can_be_combined_with_codes_and'.tr,
               style: TextStyle(fontSize: 12)),
           value: _o.combinable,
           onChanged: (v) => setState(() => _o.combinable = v),
@@ -371,12 +376,12 @@ class _OfferFormState extends State<OfferForm> {
 
   Widget _dateTimeField(String label, DateTime? value, ValueChanged<DateTime?> set) => OfferField(
         label,
-        help: 'Restaurant time. Optional.',
+        help: 'restaurant_time_optional'.tr,
         child: Row(
           children: [
             Expanded(
               child: OfferButton(
-                value == null ? 'Not set' : DateFormat('dd.MM.yyyy HH:mm').format(value),
+                value == null ? 'not_set'.tr : DateFormat('dd.MM.yyyy HH:mm').format(value),
                 icon: Icons.calendar_today_outlined,
                 onTap: () async {
                   final date = await _pickDate(value);
@@ -413,7 +418,7 @@ class _OfferFormState extends State<OfferForm> {
               ),
             ),
             const SizedBox(width: 8),
-            OfferButton('Add', icon: Icons.add, onTap: onAdd),
+            OfferButton('vc_add'.tr, icon: Icons.add, onTap: onAdd),
           ],
         ),
         const SizedBox(height: 8),
@@ -439,8 +444,8 @@ class _OfferFormState extends State<OfferForm> {
       );
 
   List<Widget> _targetsSection() => _section(
-        'Which items',
-        'No included target = every item on the menu. Exclusions always win.',
+        'which_items'.tr,
+        'no_included_target_every_item_on'.tr,
         _addTarget,
         [
           for (final t in _o.targets)
@@ -462,7 +467,7 @@ class _OfferFormState extends State<OfferForm> {
           final options = widget.menu.options(type);
           return AlertDialog(
             backgroundColor: Colors.white,
-            title: const Text('Add item', style: offerTitleStyle),
+            title: Text('vc_add_item'.tr, style: offerTitleStyle),
             content: SizedBox(
               width: double.maxFinite,
               child: Column(
@@ -470,10 +475,10 @@ class _OfferFormState extends State<OfferForm> {
                 children: [
                   OfferDropdown<String>(
                     value: type,
-                    options: const {
-                      'category': 'Category',
-                      'product': 'Product',
-                      'variant': 'Variant',
+                    options: {
+                      'category': 'category'.tr,
+                      'product': 'product'.tr,
+                      'variant': 'vc_variant'.tr,
                     },
                     onChanged: (v) => setDialog(() {
                       type = v;
@@ -484,21 +489,21 @@ class _OfferFormState extends State<OfferForm> {
                   OfferDropdown<int?>(
                     key: ValueKey('items-$type'),
                     value: id,
-                    options: {null: options.isEmpty ? 'Nothing found' : 'Select…', ...options},
+                    options: {null: options.isEmpty ? 'Nothing found' : 'vc_select'.tr, ...options},
                     onChanged: (v) => setDialog(() => id = v),
                   ),
                   if (_o.benefit == 'buy_x_get_y') ...[
                     const SizedBox(height: 10),
                     OfferDropdown<String>(
                       value: role,
-                      options: const {'buy': 'Customer buys', 'get': 'Customer gets'},
+                      options: {'buy': 'customer_buys'.tr, 'get': 'customer_gets'.tr},
                       onChanged: (v) => setDialog(() => role = v),
                     ),
                   ],
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     activeColor: offerOrange,
-                    title: const Text('Exclude from the offer', style: TextStyle(fontSize: 12)),
+                    title: Text('exclude_from_the_offer'.tr, style: TextStyle(fontSize: 12)),
                     value: exclude,
                     onChanged: (v) => setDialog(() => exclude = v!),
                   ),
@@ -506,13 +511,13 @@ class _OfferFormState extends State<OfferForm> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(context), child: Text('vc_cancel'.tr)),
               TextButton(
                 onPressed: id == null
                     ? null
                     : () => Navigator.pop(context,
                         OfferTarget(type: type, id: id!, exclude: exclude, role: role)),
-                child: const Text('Add'),
+                child: Text('vc_add'.tr),
               ),
             ],
           );
@@ -523,8 +528,8 @@ class _OfferFormState extends State<OfferForm> {
   }
 
   List<Widget> _schedulesSection() => _section(
-        'Weekly times',
-        'Restaurant time (Europe/Berlin). An end before the start runs past midnight. None = any time.',
+        'weekly_times'.tr,
+        'restaurant_time_europe_berlin_an_end'.tr,
         () => setState(() => _o.schedules.add(OfferSchedule())),
         [
           for (final s in _o.schedules)
@@ -536,14 +541,14 @@ class _OfferFormState extends State<OfferForm> {
                   OfferDropdown<int>(
                     key: ObjectKey(s),
                     value: s.day,
-                    options: {for (var i = 0; i < _days.length; i++) i: _days[i]},
+                    options: {for (var i = 0; i < _days.length; i++) i: _days[i].tr},
                     onChanged: (v) => setState(() => s.day = v),
                   ),
                   Wrap(
                     spacing: 8,
                     children: [
-                      _timeButton(s.start, 'Start', false, (v) => s.start = v),
-                      _timeButton(s.end, 'End', true, (v) => s.end = v),
+                      _timeButton(s.start, 'start'.tr, false, (v) => s.start = v),
+                      _timeButton(s.end, 'end'.tr, true, (v) => s.end = v),
                     ],
                   ),
                 ],
@@ -553,9 +558,8 @@ class _OfferFormState extends State<OfferForm> {
       );
 
   List<Widget> _datesSection() => _section(
-        'Special dates',
-        '"Not on" blocks a day. "Only on" limits the offer to those days and ignores the weekly '
-            'times. Leave times empty for the whole day.',
+        'special_dates'.tr,
+        'not_on_blocks_a_day_only'.tr,
         () async {
           final date = await _pickDate(null);
           if (date == null || !mounted) return;
@@ -573,18 +577,18 @@ class _OfferFormState extends State<OfferForm> {
                   OfferDropdown<String>(
                     key: ObjectKey(d),
                     value: d.mode,
-                    options: const {'exclude': 'Not on', 'include': 'Only on'},
+                    options: {'exclude': 'not_on'.tr, 'include': 'only_on'.tr},
                     onChanged: (v) => setState(() => d.mode = v),
                   ),
                   Wrap(
                     spacing: 8,
                     children: [
-                      _timeButton(d.start, 'From', false, (v) => d.start = v),
-                      _timeButton(d.end, 'To', true, (v) => d.end = v),
+                      _timeButton(d.start, 'from'.tr, false, (v) => d.start = v),
+                      _timeButton(d.end, 'to'.tr, true, (v) => d.end = v),
                       if (d.start != null || d.end != null)
                         TextButton(
                           onPressed: () => setState(() => d.start = d.end = null),
-                          child: const Text('Whole day'),
+                          child: Text('whole_day'.tr),
                         ),
                     ],
                   ),

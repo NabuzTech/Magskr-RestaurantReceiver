@@ -62,7 +62,7 @@ class _OfferCodesState extends State<OfferCodes> {
 
   Future<void> _revoke(OfferCode code) async {
     if (!await offerConfirm(
-        context, 'Revoke', 'Disable code ${code.code} for good? This cannot be undone.')) {
+        context, 'revoke'.tr, 'disable_code_code_for_good_this'.trParams({'code': code.code}))) {
       return;
     }
     try {
@@ -85,7 +85,7 @@ class _OfferCodesState extends State<OfferCodes> {
           content: SizedBox(
             width: double.maxFinite,
             child: full.events.isEmpty
-                ? const Text('No history yet.')
+                ? Text('no_history_yet'.tr)
                 : ListView(
                     shrinkWrap: true,
                     children: [
@@ -93,7 +93,7 @@ class _OfferCodesState extends State<OfferCodes> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          title: Text(e.action),
+                          title: Text('vaction_${e.action}'.tr),
                           subtitle: Text([
                             if (e.at != null) DateFormat('dd.MM.yyyy HH:mm').format(e.at!),
                             if (e.actor != null) e.actor!,
@@ -103,7 +103,7 @@ class _OfferCodesState extends State<OfferCodes> {
                   ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text('close'.tr)),
           ],
         ),
       );
@@ -116,10 +116,10 @@ class _OfferCodesState extends State<OfferCodes> {
   Widget build(BuildContext context) {
     final usage = _usage;
     return OfferSheet(
-      title: 'Codes — ${widget.offer.name}',
+      title: '${'codes'.tr} — ${widget.offer.name}',
       actions: [
         if (_canChange)
-          OfferButton('New codes', icon: Icons.add, color: offerOrange, onTap: _create),
+          OfferButton('new_codes'.tr, icon: Icons.add, color: offerOrange, onTap: _create),
       ],
       children: [
         if (usage != null)
@@ -128,13 +128,13 @@ class _OfferCodesState extends State<OfferCodes> {
             child: Wrap(
               spacing: 8,
               children: [
-                OfferChip('Redeemed ${usage.redeemed}'),
-                OfferChip('Held ${usage.held}'),
-                OfferChip('Codes ${usage.codes}'),
+                OfferChip('${'redeemed'.tr} ${usage.redeemed}'),
+                OfferChip('${'held'.tr} ${usage.held}'),
+                OfferChip('${'codes'.tr} ${usage.codes}'),
               ],
             ),
           ),
-        if (!_loading && _codes.isEmpty) const Text('No codes yet.', style: offerHintStyle),
+        if (!_loading && _codes.isEmpty) Text('no_codes_yet'.tr, style: offerHintStyle),
         for (final code in _codes)
           ListTile(
             dense: true,
@@ -146,12 +146,12 @@ class _OfferCodesState extends State<OfferCodes> {
                     decoration: code.isActive ? null : TextDecoration.lineThrough)),
             subtitle: Text(
               [
-                code.kind,
+                'vkind_${code.kind}'.tr,
                 if (code.customerRef != null) code.customerRef!,
-                'max ${code.maxUses ?? '∞'}',
+                '${'max'.tr} ${code.maxUses ?? '∞'}',
                 if (code.expiresAt != null)
-                  'until ${DateFormat('dd.MM.yyyy').format(code.expiresAt!)}',
-                if (!code.isActive) 'revoked',
+                  '${'until'.tr} ${DateFormat('dd.MM.yyyy').format(code.expiresAt!)}',
+                if (!code.isActive) 'revoked'.tr,
               ].join(' · '),
               style: offerHintStyle,
             ),
@@ -159,16 +159,16 @@ class _OfferCodesState extends State<OfferCodes> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Copy',
+                  tooltip: 'copy'.tr,
                   icon: const Icon(Icons.copy, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code.code));
-                    Get.snackbar('Copied', code.code, snackPosition: SnackPosition.BOTTOM);
+                    Get.snackbar('copied'.tr, code.code, snackPosition: SnackPosition.BOTTOM);
                   },
                 ),
                 if (_canChange && code.isActive)
                   IconButton(
-                    tooltip: 'Revoke',
+                    tooltip: 'revoke'.tr,
                     icon: const Icon(Icons.block, size: 18, color: offerRed),
                     onPressed: () => _revoke(code),
                   ),
@@ -178,7 +178,7 @@ class _OfferCodesState extends State<OfferCodes> {
         if (_loading)
           const Center(child: CircularProgressIndicator(color: offerOrange))
         else if (_codes.length < _total)
-          Center(child: OfferButton('Load more (${_codes.length}/$_total)', onTap: _load)),
+          Center(child: OfferButton('${'load_more'.tr} (${_codes.length}/$_total)', onTap: _load)),
       ],
     );
   }
@@ -223,19 +223,19 @@ class _NewCodesState extends State<_NewCodes> {
     final entries = _list.text.split(RegExp(r'[\s,;]+')).where((e) => e.isNotEmpty).toList();
 
     if (_mode == 'shared' && code.isNotEmpty && !_codePattern.hasMatch(code)) {
-      return offerError('Code: 3–32 characters, only A–Z, 0–9 and "-"');
+      return offerError('code_3_32_characters_only_a'.tr);
     }
     if (_maxUses.text.trim().isNotEmpty && (maxUses == null || maxUses < 1)) {
-      return offerError('Max uses must be a whole number above 0');
+      return offerError('max_uses_must_be_a_whole'.tr);
     }
     if (_mode == 'bulk' && (count == null || count < 1 || count > 5000)) {
-      return offerError('Number of codes must be 1 to 5000');
+      return offerError('number_of_codes_must_be_1'.tr);
     }
     if ((_mode == 'personal' || _mode == 'import') && entries.isEmpty) {
-      return offerError(_mode == 'personal' ? 'Enter customer ids' : 'Enter codes');
+      return offerError(_mode == 'personal' ? 'Enter customer ids' : 'enter_codes'.tr);
     }
     if (_mode == 'import' && entries.any((e) => !_codePattern.hasMatch(e.toUpperCase()))) {
-      return offerError('Each code: 3–32 characters, only A–Z, 0–9 and "-"');
+      return offerError('each_code_3_32_characters_only'.tr);
     }
 
     final expires = _expires?.toUtc().toIso8601String();
@@ -278,23 +278,23 @@ class _NewCodesState extends State<_NewCodes> {
 
   @override
   Widget build(BuildContext context) => OfferSheet(
-        title: 'New codes',
+        title: 'new_codes'.tr,
         actions: [
-          OfferButton('Cancel', onTap: () => Navigator.pop(context)),
+          OfferButton('vc_cancel'.tr, onTap: () => Navigator.pop(context)),
           const SizedBox(width: 8),
-          OfferButton(_saving ? 'Saving…' : 'Create',
+          OfferButton(_saving ? 'Saving…' : 'create'.tr,
               color: offerOrange, onTap: _saving ? null : _save),
         ],
         children: [
           OfferField(
-            'Mode',
+            'mode'.tr,
             child: OfferDropdown<String>(
               value: _mode,
-              options: const {
-                'shared': 'Shared — one public code',
-                'bulk': 'Bulk — many random codes',
-                'personal': 'Personal — one per customer',
-                'import': 'Import — your own codes',
+              options: {
+                'shared': 'shared_one_public_code'.tr,
+                'bulk': 'bulk_many_random_codes'.tr,
+                'personal': 'personal_one_per_customer'.tr,
+                'import': 'import_your_own_codes'.tr,
               },
               onChanged: (v) => setState(() {
                 _mode = v;
@@ -303,29 +303,29 @@ class _NewCodesState extends State<_NewCodes> {
             ),
           ),
           if (_mode == 'shared')
-            OfferTextField('Code', _code, hint: 'SUMMER5', help: 'Empty = generated.'),
+            OfferTextField('code'.tr, _code, hint: 'SUMMER5', help: 'empty_generated'.tr),
           if (_mode == 'bulk')
-            OfferTextField('Number of codes', _count, help: 'Max 5000.'),
+            OfferTextField('number_of_codes'.tr, _count, help: 'max_5000'.tr),
           if (_mode == 'personal')
-            OfferTextField('Customer ids', _list,
-                hint: '881, 882', help: 'Separate with comma or new line.', maxLines: 4),
+            OfferTextField('customer_ids'.tr, _list,
+                hint: '881, 882', help: 'separate_with_comma_or_new_line'.tr, maxLines: 4),
           if (_mode == 'import')
-            OfferTextField('Codes', _list,
-                hint: 'PIZZA2026\nWELCOME-AB12', help: 'One per line.', maxLines: 6),
+            OfferTextField('codes'.tr, _list,
+                hint: 'PIZZA2026\nWELCOME-AB12', help: 'one_per_line'.tr, maxLines: 6),
           OfferTextField(
-            _mode == 'shared' ? 'Max uses' : 'Max uses per code',
+            _mode == 'shared' ? 'Max uses' : 'max_uses_per_code'.tr,
             _maxUses,
-            help: _mode == 'shared' || _mode == 'import' ? 'Empty = unlimited.' : 'Empty = 1.',
+            help: _mode == 'shared' || _mode == 'import' ? 'Empty = unlimited.' : 'empty_1'.tr,
           ),
           if (_mode != 'import')
             OfferField(
-              'Expires',
-              help: 'Optional. Valid until the end of that day.',
+              'expires'.tr,
+              help: 'optional_valid_until_the_end_of'.tr,
               child: Row(
                 children: [
                   Expanded(
                     child: OfferButton(
-                      _expires == null ? 'Never' : DateFormat('dd.MM.yyyy').format(_expires!),
+                      _expires == null ? 'never'.tr : DateFormat('dd.MM.yyyy').format(_expires!),
                       icon: Icons.calendar_today_outlined,
                       onTap: () async {
                         final d = await showDatePicker(

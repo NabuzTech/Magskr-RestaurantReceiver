@@ -12,12 +12,16 @@ class PdfPreviewScreen extends StatefulWidget {
   final Uint8List pdfBytes;
   final String fromDate;
   final String toDate;
+  final String? title; // default: report preview
+  final String? fileName; // default: report name from the dates
 
   const PdfPreviewScreen({
     super.key,
     required this.pdfBytes,
-    required this.fromDate,
-    required this.toDate,
+    this.fromDate = '',
+    this.toDate = '',
+    this.title,
+    this.fileName,
   });
 
   @override
@@ -39,7 +43,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   Future<void> _saveTempFile() async {
     final dir = await getTemporaryDirectory();
     final file = File(
-        '${dir.path}/report_${widget.fromDate}_${widget.toDate}.pdf');
+        '${dir.path}/${widget.fileName ?? 'report_${widget.fromDate}_${widget.toDate}.pdf'}');
     await file.writeAsBytes(widget.pdfBytes);
     setState(() => _tempPath = file.path);
   }
@@ -47,7 +51,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   Future<void> _downloadPdf() async {
     try {
       final fileName =
-          'Sales_Report_${widget.fromDate}_${widget.toDate}.pdf';
+          widget.fileName ?? 'Sales_Report_${widget.fromDate}_${widget.toDate}.pdf';
       String fullPath;
 
       if (Platform.isAndroid) {
@@ -91,7 +95,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
 
       final dir = await getTemporaryDirectory();
       final fileName =
-          'Sales_Report_${widget.fromDate}_${widget.toDate}.pdf';
+          widget.fileName ?? 'Sales_Report_${widget.fromDate}_${widget.toDate}.pdf';
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(widget.pdfBytes);
 
@@ -147,7 +151,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(
-          'report_preview'.tr,
+          widget.title ?? 'report_preview'.tr,
           style: const TextStyle(
             fontFamily: 'Sora',
             fontWeight: FontWeight.w700,

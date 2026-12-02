@@ -3968,7 +3968,7 @@ class _PosLandscapeState extends State<PosLandscape> with TickerProviderStateMix
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '${"currency".tr} ${controller.formatAmount(order.payment?.amount ?? 0)}',
+                    '${"currency".tr} ${controller.formatAmount(order.total)}',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: _responsive(context, 18),

@@ -1,3 +1,4 @@
+import 'goodshine_model.dart';
 import 'risk_model.dart';
 
 class AllOrderAdminResponseModel {
@@ -22,6 +23,12 @@ class AllOrderAdminResponseModel {
   Discount? discount;
   Invoice? invoice;
   Payment? payment;
+
+  GiftCardPayment? giftCardPayment;
+
+  /// Real order total, also when a Goodshine paid part of it.
+  double get total => orderTotal(
+      giftCardPayment, invoice?.totalAmount?.toDouble(), payment?.amount?.toDouble());
   ShippingAddress? shippingAddress;
   ShippingAddress? billingAddress;
   List<TaxSummary>? taxSummary;
@@ -103,6 +110,7 @@ class AllOrderAdminResponseModel {
       payment = json['payment'] != null && json['payment'] is Map
           ? Payment.fromJson(json['payment'])
           : null;
+      giftCardPayment = GiftCardPayment.maybe(json['gift_card_payment']);
 
       shippingAddress = json['shipping_address'] != null && json['shipping_address'] is Map
           ? ShippingAddress.fromJson(json['shipping_address'])
@@ -148,6 +156,7 @@ class AllOrderAdminResponseModel {
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
+    data['gift_card_payment'] = giftCardPayment?.toJson();
     data['source'] = source;
     data['coupon_id'] = couponId;
     data['coupon_code'] = couponCode;

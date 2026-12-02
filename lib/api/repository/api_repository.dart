@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -143,6 +144,7 @@ import '../../models/Booking V2/create_service_model.dart';
 import '../../models/Booking V2/resopurce_bookingV2_model.dart';
 import '../../models/Booking V2/update_blackout_booking_v2_model.dart';
 import '../../models/blocked_date_model.dart';
+import '../../models/goodshine_model.dart';
 import '../../models/offers_model.dart';
 import '../../utils/my_application.dart';
 
@@ -5901,24 +5903,29 @@ class CallService extends GetConnect {
 
   // ---------------- Offers & codes (voucher server) ----------------
 
-  /// Every offer call goes through here; throws with the server's `detail` text.
   Future<Map<String, dynamic>> _offersRequest(String method, String path,
+          {Map<String, dynamic>? body, String? idempotencyKey}) =>
+      _voucherRequest(method, 'offers/store/$path', body: body, idempotencyKey: idempotencyKey);
+
+  /// Every offer and Goodshine call goes through here; throws with the server's `detail` text.
+  Future<Map<String, dynamic>> _voucherRequest(String method, String path,
       {Map<String, dynamic>? body, String? idempotencyKey}) async {
+    final log = path.startsWith('giftcards') ? 'Gutschein API' : 'Offers API';
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(valueShared_BEARER_KEY);
     httpClient.baseUrl = Api.baseUrl;
-    final url = '${Api.baseUrl}offers/store/$path';
-    debugPrint('Offers API request: ${method.toUpperCase()} $url');
-    if (body != null) debugPrint('Offers API body: ${jsonEncode(body)}', wrapWidth: 1024);
-    if (idempotencyKey != null) debugPrint('Offers API Idempotency-Key: $idempotencyKey');
-    final res = await request('offers/store/$path', method, body: body, headers: {
+    final url = '${Api.baseUrl}$path';
+    debugPrint('$log request: ${method.toUpperCase()} $url');
+    if (body != null) debugPrint('$log body: ${jsonEncode(body)}', wrapWidth: 1024);
+    if (idempotencyKey != null) debugPrint('$log Idempotency-Key: $idempotencyKey');
+    final res = await request(path, method, body: body, headers: {
       'accept': 'application/json',
       'Authorization': "Bearer $token",
       if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
     });
     final data = res.body;
-    debugPrint('Offers API response ${res.statusCode}: ${method.toUpperCase()} $url');
-    debugPrint('Offers API data: ${data is Map ? jsonEncode(data) : res.bodyString ?? res.statusText}',
+    debugPrint('$log response ${res.statusCode}: ${method.toUpperCase()} $url');
+    debugPrint('$log data: ${data is Map ? jsonEncode(data) : res.bodyString ?? res.statusText}',
         wrapWidth: 1024);
     if (res.isOk && data is Map) return Map<String, dynamic>.from(data);
 
@@ -5974,4 +5981,70 @@ class CallService extends GetConnect {
 
   Future<OfferCode> revokeOfferCode(String storeId, String codeId) async =>
       OfferCode.fromJson(await _offersRequest('post', '$storeId/codes/$codeId/revoke'));
+
+  // ---------------- Goodshine (gift cards), owner calls ----------------
+
+  String _listQuery(String? status, int limit, int offset) => Uri(queryParameters: {
+        if (status != null) 'status': status,
+        'limit': '$limit',
+        'offset': '$offset',
+      }).query;
+
+  Future<GiftCardPage> getGiftCards(String storeId,
+          {String? status, int limit = 100, int offset = 0}) async =>
+      GiftCardPage.fromJson(await _voucherRequest(
+          'get', 'giftcards/store/$storeId?${_listQuery(status, limit, offset)}'));
+
+  Future<GiftCard> lookupGiftCard(String storeId, String code) async => GiftCard.fromJson(
+      await _voucherRequest('post', 'giftcards/store/$storeId/lookup', body: {'code': code}));
+
+  /// One card with its history.
+  Future<GiftCard> getGiftCard(String storeId, String cardId) async =>
+      GiftCard.fromJson(await _voucherRequest('get', 'giftcards/store/$storeId/$cardId'));
+
+  /// Cash sale. The server has no retry key here, so never repeat this automatically.
+  Future<GiftCardSale> sellGiftCard(String storeId, Map<String, dynamic> body) async =>
+      GiftCardSale.fromJson(
+          await _voucherRequest('post', 'giftcards/store/$storeId/sell', body: body));
+
+  Future<List<GiftCardSale>> getGiftCardSales(String storeId,
+          {String? status, int limit = 100, int offset = 0}) async =>
+      GiftCardSale.listFromJson(await _voucherRequest(
+          'get', 'giftcards/store/$storeId/sales?${_listQuery(status, limit, offset)}'));
+
+  Future<Uint8List> getGiftCardPdf(String storeId, int saleId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(valueShared_BEARER_KEY);
+    final uri = Uri.parse('${Api.baseUrl}giftcards/store/$storeId/sales/$saleId/pdf');
+    debugPrint('Gutschein API request: GET $uri');
+    final res = await http.get(uri, headers: {
+      'accept': 'application/pdf',
+      'Authorization': 'Bearer $token',
+    });
+    debugPrint('Gutschein API response ${res.statusCode}: GET $uri (${res.bodyBytes.length} bytes)');
+    if (res.statusCode == 200) return res.bodyBytes;
+    String? detail;
+    try {
+      detail = jsonDecode(res.body)['detail']?.toString();
+    } catch (_) {}
+    throw detail ?? 'PDF failed (${res.statusCode}). Please try again.';
+  }
+
+  /// Emails the Goodshine again; [email] empty = same address as before.
+  Future<void> resendGiftCard(String storeId, int saleId, {String? email}) async {
+    await _voucherRequest('post', 'giftcards/store/$storeId/sales/$saleId/resend',
+        body: {if (email != null && email.isNotEmpty) 'email': email});
+  }
+
+  Future<void> adjustGiftCard(String storeId, String cardId, int amountMinor, String reason,
+      String idempotencyKey) async {
+    await _voucherRequest('post', 'giftcards/store/$storeId/$cardId/adjust',
+        body: {'amount_minor': amountMinor, 'reason': reason}, idempotencyKey: idempotencyKey);
+  }
+
+  Future<void> voidGiftCard(
+      String storeId, String cardId, String reason, String idempotencyKey) async {
+    await _voucherRequest('post', 'giftcards/store/$storeId/$cardId/void',
+        body: {'reason': reason}, idempotencyKey: idempotencyKey);
+  }
 }

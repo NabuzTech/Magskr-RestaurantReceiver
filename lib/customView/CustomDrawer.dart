@@ -28,6 +28,7 @@ import '../ui/Customer/store_customer.dart';
 import '../ui/Delivery Zone/delivery_zone.dart';
 import '../ui/Discount/discount.dart';
 import '../ui/Driver/driver_screen.dart';
+import '../ui/Goodshine/goodshine.dart';
 import '../ui/Login/LoginScreen.dart';
 import '../ui/Offers/offers.dart';
 import '../ui/Products/Category/category.dart';
@@ -263,9 +264,15 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   if (_roleId != 5 && _hasOrders) _expandableProductItem(),
 
                   if (_hasOrders)
-                    _drawerItem('Offers & codes','assets/images/coupon.svg', onTap: () {
+                    _drawerItem('offers_codes'.tr,'assets/images/coupon.svg', onTap: () {
                       Navigator.of(context).pop();
                       Get.to(() => const Offers());
+                    }),
+
+                  if (_hasOrders)
+                    _drawerItem('Gutschein','assets/images/discount.svg', onTap: () {
+                      Navigator.of(context).pop();
+                      Get.to(() => const Goodshine());
                     }),
 
                   if (_roleId != 5 && _storeType != '2')
@@ -369,7 +376,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   ),
                 Padding(
                   padding: const EdgeInsets.only(left: 15.0),
-                  child: Text('${'version'.tr}: 6.4(2)', style: const TextStyle(fontFamily: 'Sora',
+                  child: Text('${'version'.tr}: 6.5(1)', style: const TextStyle(fontFamily: 'Sora',
                       fontWeight: FontWeight.w300,
                       fontSize: 15
                   ),),

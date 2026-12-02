@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile;
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../api/repository/api_repository.dart';
+import '../../constants/constant.dart';
+import '../../models/goodshine_model.dart';
+import '../../models/offers_model.dart';
+import '../Offers/offers_widgets.dart';
+import '../Order/OrderDetailEnglish.dart';
+import 'goodshine.dart';
+
+/// One Goodshine: history, correction, void.
+class GoodshineDetail extends StatefulWidget {
+  final String storeId;
+  final String cardId;
+  final bool readOnly;
+
+  const GoodshineDetail(
+      {super.key, required this.storeId, required this.cardId, required this.readOnly});
+
+  @override
+  State<GoodshineDetail> createState() => _GoodshineDetailState();
+}
+
+class _GoodshineDetailState extends State<GoodshineDetail> {
+  final _api = CallService();
+  GiftCard? _card;
+  String? _error;
+  bool _busy = false;
+  String? _lastAction;
+  String _idempotencyKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final card = await _api.getGiftCard(widget.storeId, widget.cardId);
+      if (mounted) setState(() => _card = card);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  /// Same action again (retry) keeps its key, so nothing is booked twice.
+  Future<void> _book(String action, Future<void> Function(String key) call) async {
+    if (action != _lastAction) {
+      _lastAction = action;
+      _idempotencyKey = const Uuid().v4();
+    }
+    setState(() => _busy = true);
+    try {
+      await call(_idempotencyKey);
+      _lastAction = null; // booked: the next tap is a new one
+      await _load();
+    } catch (e) {
+      offerError(e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Asks for a reason (3-200 characters) and, for a correction, a signed amount.
+  Future<(int, String)?> _ask({required bool withAmount}) {
+    final amount = TextEditingController();
+    final reason = TextEditingController();
+    return showDialog<(int, String)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(withAmount ? 'correction'.tr : 'void'.tr, style: offerTitleStyle),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (withAmount) OfferTextField('vc_amount_eur'.tr, amount, help: '5_adds_5_removes'.tr),
+                OfferTextField('reason'.tr, reason, maxLength: 200),
+                if (!withAmount)
+                  Text('really_this_cannot_be_undone_the'.tr,
+                      style: TextStyle(color: offerRed, fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text('vc_cancel'.tr)),
+          TextButton(
+            onPressed: () {
+              final minor = withAmount ? toMinor(amount.text) : 0;
+              final text = reason.text.trim();
+              if (minor == null || (withAmount && minor == 0)) {
+                return offerError('enter_an_amount_other_than_0'.tr);
+              }
+              if (text.length < 3) return offerError('reason_needs_at_least_3_characters'.tr);
+              Navigator.pop(context, (minor, text));
+            },
+            child: Text(withAmount ? 'vc_save'.tr : 'void'.tr,
+                style: TextStyle(color: withAmount ? null : offerRed)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _adjust() async {
+    final input = await _ask(withAmount: true);
+    if (input == null) return;
+    final (minor, reason) = input;
+    await _book('adjust $minor $reason',
+        (key) => _api.adjustGiftCard(widget.storeId, widget.cardId, minor, reason, key));
+  }
+
+  Future<void> _void() async {
+    final input = await _ask(withAmount: false);
+    if (input == null) return;
+    await _book('void ${input.$2}',
+        (key) => _api.voidGiftCard(widget.storeId, widget.cardId, input.$2, key));
+  }
+
+  /// order_ref "order-78360" -> order 78360
+  Future<void> _openOrder(int id) async {
+    setState(() => _busy = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final order =
+          await ApiRepo().getNewOrderData(prefs.getString(valueShared_BEARER_KEY) ?? '', id);
+      if (order.id == null) throw order.mess ?? 'order_not_found'.tr;
+      Get.to(() => OrderDetailEnglish(order));
+    } catch (e) {
+      offerError(e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = _card;
+    return OfferSheet(
+      title: card?.code ?? 'gutschein'.tr,
+      actions: [
+        if (card != null && !widget.readOnly && card.status != 'voided') ...[
+          OfferButton('correction'.tr, icon: Icons.tune, onTap: _busy ? null : _adjust),
+          const SizedBox(width: 8),
+          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: _busy ? null : _void),
+        ],
+      ],
+      children: [
+        if (_busy || (card == null && _error == null))
+          const Center(child: CircularProgressIndicator(color: offerOrange)),
+        if (_error != null && card == null) Text(_error!, style: offerHintStyle),
+        if (card != null) ...[
+          Row(
+            children: [
+              Expanded(child: Text(euro(card.balanceMinor), style: offerTitleStyle)),
+              OfferChip('vstatus_${card.status}'.tr, color: gutscheinColor(card.status)),
+            ],
+          ),
+          Text(
+            '${'bought_amount_usable_now_available'.trParams({'amount': euro(card.initialMinor), 'available': euro(card.availableMinor)})}'
+            '${card.reservedMinor > 0 ? ' · ${'reserved_amount'.trParams({'amount': euro(card.reservedMinor)})}' : ''}',
+            style: offerHintStyle,
+          ),
+          if (card.expiresAt != null)
+            Text('vc_valid_until_date'.trParams({'date': DateFormat('dd.MM.yyyy').format(card.expiresAt!)}),
+                style: offerHintStyle),
+          if (card.recipientName?.isNotEmpty == true)
+            Text('for_name'.trParams({'name': '${card.recipientName}'}), style: offerHintStyle),
+          if (card.message?.isNotEmpty == true) Text(card.message!, style: offerHintStyle),
+          const Divider(height: 24),
+          Text('history'.tr, style: offerLabelStyle),
+          for (final entry in card.ledger) _entry(entry),
+        ],
+      ],
+    );
+  }
+
+  Widget _entry(LedgerEntry entry) {
+    final orderId = int.tryParse(entry.orderRef?.replaceFirst('order-', '') ?? '');
+    final label = switch (entry.type) {
+      'issue' => 'bought'.tr,
+      'redeem' => 'spent'.tr,
+      'refund' => 'refund'.tr,
+      'adjust' => 'correction'.tr,
+      'void' => 'voided'.tr,
+      _ => entry.type,
+    };
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      onTap: orderId == null || _busy ? null : () => _openOrder(orderId),
+      title: Text(orderId == null ? label : '$label · ${'vc_order_label'.tr} $orderId ›', style: offerLabelStyle),
+      subtitle: entry.reason == null ? null : Text(entry.reason!, style: offerHintStyle),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('${entry.amountMinor > 0 ? '+' : ''}${euro(entry.amountMinor)}',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: entry.amountMinor < 0 ? offerRed : const Color(0xFF15803D))),
+          Text(euro(entry.balanceAfterMinor), style: offerHintStyle),
+        ],
+      ),
+    );
+  }
+}
