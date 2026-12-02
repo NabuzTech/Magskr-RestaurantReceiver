@@ -14,7 +14,10 @@ import '../utils/my_application.dart';
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final int? roleId;
 
-  const CustomAppBar({super.key, this.roleId});
+  /// When set, a QR scan button is shown next to the search button.
+  final VoidCallback? onScan;
+
+  const CustomAppBar({super.key, this.roleId, this.onScan});
 
   @override
   State<CustomAppBar> createState() => _CustomAppBarState();
@@ -369,6 +372,21 @@ class _CustomAppBarState extends State<CustomAppBar> {
                             ),
                             child: const Icon(Icons.arrow_back_ios_new_rounded,
                                 size: 18, color: AppTheme.accent),
+                          ),
+                        ),
+                      ),
+                    if (widget.onScan != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: GestureDetector(
+                          onTap: widget.onScan,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration:
+                                const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                            child: const Icon(Icons.qr_code_scanner_rounded,
+                                size: 22, color: AppTheme.accent),
                           ),
                         ),
                       ),

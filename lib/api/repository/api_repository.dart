@@ -6002,6 +6002,17 @@ class CallService extends GetConnect {
   Future<GiftCard> getGiftCard(String storeId, String cardId) async =>
       GiftCard.fromJson(await _voucherRequest('get', 'giftcards/store/$storeId/$cardId'));
 
+  Future<List<GiftDeal>> getGiftDeals(String storeId) async =>
+      GiftDeal.listFromJson(await _voucherRequest('get', 'giftcards/store/$storeId/deals'));
+
+  Future<GiftDeal> createGiftDeal(String storeId, Map<String, dynamic> body) async =>
+      GiftDeal.fromJson(await _voucherRequest('post', 'giftcards/store/$storeId/deals', body: body));
+
+  /// Send ALL fields; stop a deal with `is_active: false`.
+  Future<GiftDeal> updateGiftDeal(String storeId, int dealId, Map<String, dynamic> body) async =>
+      GiftDeal.fromJson(
+          await _voucherRequest('put', 'giftcards/store/$storeId/deals/$dealId', body: body));
+
   /// Cash sale. The server has no retry key here, so never repeat this automatically.
   Future<GiftCardSale> sellGiftCard(String storeId, Map<String, dynamic> body) async =>
       GiftCardSale.fromJson(

@@ -13,6 +13,7 @@ import 'package:food_receiver/models/get_customer_order_details_response_model.d
 import 'package:food_receiver/models/goodshine_model.dart';
 import 'package:food_receiver/models/order_history_response_model.dart';
 import 'package:food_receiver/models/order_model.dart';
+import 'package:food_receiver/ui/Goodshine/goodshine_deals.dart';
 import 'package:food_receiver/ui/Goodshine/goodshine_detail.dart';
 import 'package:food_receiver/ui/Goodshine/goodshine_sell.dart';
 import 'package:food_receiver/ui/Offers/offers_widgets.dart';
@@ -43,6 +44,13 @@ final saleJson = <String, dynamic>{
 };
 
 Object respond(String method, String path) {
+  if (path.contains('/deals')) {
+    final deal = {
+      'deal_id': 7, 'label': 'Xmas', 'price': 40.0, 'value': 50.0, 'ends_at': '2026-12-24T23:59:59',
+      'max_sold': 2, 'left': 1, 'sold': 1, 'pending': 0, 'status': 'active', 'is_active': true,
+    };
+    return method == 'GET' ? {'deals': [deal]} : deal;
+  }
   if (path.endsWith('/sell')) return saleJson;
   if (path.endsWith('/sales')) {
     return {
@@ -152,6 +160,32 @@ void main() {
       expect(gutscheinRows(gift('no_refund'), 'cash', 25).single.label, 'Good Shine: please check');
       expect(signedEuro(-15), '-€15.00');
     });
+  });
+
+  test('deals: list, create, stop, sell with deal_id, price on sales and totals', () async {
+    final api = CallService();
+    final deal = (await api.getGiftDeals('13')).single;
+    expect((deal.price, deal.value, deal.locked, deal.status), (40.0, 50.0, true, 'active'));
+    expect(deal.endsAt, DateTime(2026, 12, 24, 23, 59, 59));
+    await api.createGiftDeal('13', {'price': 40, 'value': 50});
+    await api.updateGiftDeal('13', 7, dealBody(deal, isActive: false));
+    await api.sellGiftCard('13', {'deal_id': 7});
+    expect(calls.map((c) => '$c'), [
+      'GET /giftcards/store/13/deals',
+      'POST /giftcards/store/13/deals',
+      'PUT /giftcards/store/13/deals/7',
+      'POST /giftcards/store/13/sell',
+    ]);
+    expect(calls[2].body, {
+      'price': 40, 'value': 50, 'label': 'Xmas', 'starts_at': null,
+      'ends_at': '2026-12-24T23:59:59', 'max_sold': 2, 'is_active': false,
+    });
+    expect(calls[3].body, {'deal_id': 7});
+
+    final sale = GiftCardSale.fromJson({...saleJson, 'amount': 50.0, 'price': 40.0, 'deal_id': 7});
+    expect((sale.price, sale.dealId), (40.0, 7));
+    expect(GiftCardSale.fromJson(saleJson).price, 30.0); // no deal: price = amount
+    expect(GiftCardTotals.fromJson({'sold_minor': 7000, 'paid_minor': 6000}).paidMinor, 6000);
   });
 
   test('every endpoint sends the documented method, path, headers and body', () async {

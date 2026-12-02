@@ -11,8 +11,10 @@ import '../../customView/CustomAppBar.dart';
 import '../../customView/CustomDrawer.dart';
 import '../../models/goodshine_model.dart';
 import '../Offers/offers_widgets.dart';
+import 'goodshine_deals.dart';
 import 'goodshine_detail.dart';
 import 'goodshine_pdf.dart';
+import 'goodshine_scan.dart';
 import 'goodshine_sell.dart';
 
 const _pageSize = 100;
@@ -39,7 +41,9 @@ class _GoodshineState extends State<Goodshine> {
   bool _readOnly = false; // multi-store owner (role 5)
   bool _canSell = false; // voucher switch of the store
 
-  bool _showSales = false;
+  int _tab = 0; // 0 gutscheine, 1 sales, 2 deals
+  bool get _showSales => _tab == 1;
+  List<GiftDeal> _deals = [];
   String _status = ''; // '' = all
   bool _loading = true;
   bool _busy = false;
@@ -91,7 +95,12 @@ class _GoodshineState extends State<Goodshine> {
     });
     final status = _status.isEmpty ? null : _status;
     try {
-      if (_showSales) {
+      if (_tab == 2) {
+        final deals = await _api.getGiftDeals(_storeId);
+        if (!mounted || request != _request) return;
+        _deals = deals;
+        _hasMore = false;
+      } else if (_showSales) {
         final sales = await _api.getGiftCardSales(_storeId,
             status: status, offset: more ? _sales.length : 0);
         if (!mounted || request != _request) return;
@@ -132,9 +141,33 @@ class _GoodshineState extends State<Goodshine> {
     });
   }
 
+  /// Scan the QR, find the card and go straight to its detail.
+  Future<void> _scan() async {
+    final code = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => const GoodshineScan()));
+    if (code == null || !mounted) return;
+    _search.text = code;
+    await _run(() async {
+      final card = await _api.lookupGiftCard(_storeId, code);
+      if (!mounted) return;
+      await _open(card);
+    });
+  }
+
   Future<void> _sell() async {
     await showOfferSheet(context, GoodshineSell(storeId: _storeId));
     // Reload even after an error: the sale may still have reached the server.
+    await _load();
+  }
+
+  Future<void> _editDeal([GiftDeal? deal]) async {
+    await showOfferSheet(context, GoodshineDealForm(storeId: _storeId, deal: deal));
+    await _load();
+  }
+
+  Future<void> _stopDeal(GiftDeal deal) async {
+    if (!await offerConfirm(context, 'stop_deal'.tr, 'stop_deal_confirm'.tr)) return;
+    await _run(() => _api.updateGiftDeal(_storeId, deal.dealId, dealBody(deal, isActive: false)));
     await _load();
   }
 
@@ -173,7 +206,17 @@ class _GoodshineState extends State<Goodshine> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7F6),
       drawer: CustomDrawer(onSelectTab: (_) {}),
-      appBar: const CustomAppBar(),
+      appBar: CustomAppBar(onScan: _scan),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: _readOnly || (_tab != 2 && !_canSell) || MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : FloatingActionButton.extended(
+              backgroundColor: offerOrange,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: Text(_tab == 2 ? 'add_deal'.tr : 'sell_gutschein'.tr),
+              onPressed: _tab == 2 ? _editDeal : _sell,
+            ),
       body: Stack(
         children: [
           RefreshIndicator(
@@ -181,14 +224,11 @@ class _GoodshineState extends State<Goodshine> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
               children: [
                 Row(
                   children: [
                     Expanded(child: Text('gutschein'.tr, style: offerTitleStyle)),
-                    if (_canSell && !_readOnly)
-                      OfferButton('sell_gutschein'.tr,
-                          icon: Icons.add, color: offerOrange, onTap: _sell),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -224,7 +264,9 @@ class _GoodshineState extends State<Goodshine> {
         );
     return Row(
       children: [
-        box('sold'.tr, totals.soldMinor),
+        box('sold_value'.tr, totals.soldMinor),
+        const SizedBox(width: 8),
+        box('paid_total'.tr, totals.paidMinor),
         const SizedBox(width: 8),
         box('open_balance'.tr, totals.openBalanceMinor),
         const SizedBox(width: 8),
@@ -234,22 +276,24 @@ class _GoodshineState extends State<Goodshine> {
   }
 
   List<Widget> _filters() => [
-        SegmentedButton<bool>(
+        SegmentedButton<int>(
           showSelectedIcon: false,
           segments: [
-            ButtonSegment(value: false, label: Text('gutscheine'.tr)),
-            ButtonSegment(value: true, label: Text('vc_sales'.tr)),
+            ButtonSegment(value: 0, label: Text('gutscheine'.tr)),
+            ButtonSegment(value: 1, label: Text('vc_sales'.tr)),
+            ButtonSegment(value: 2, label: Text('deals'.tr)),
           ],
-          selected: {_showSales},
+          selected: {_tab},
           onSelectionChanged: (s) {
-            _showSales = s.first;
+            _tab = s.first;
             _status = '';
             _load();
           },
         ),
         const SizedBox(height: 10),
+        if (_tab != 2)
         OfferDropdown<String>(
-          key: ValueKey('status-$_showSales-$_status'),
+          key: ValueKey('status-$_tab-$_status'),
           value: _status,
           options: _showSales
               ? {
@@ -272,7 +316,7 @@ class _GoodshineState extends State<Goodshine> {
             _load();
           },
         ),
-        if (!_showSales) ...[
+        if (_tab == 0) ...[
           const SizedBox(height: 8),
           TextField(
             controller: _search,
@@ -306,9 +350,16 @@ class _GoodshineState extends State<Goodshine> {
     if (_error != null) {
       return [message(_error!), Center(child: OfferButton('try_again'.tr, onTap: _load))];
     }
-    final count = _showSales ? _sales.length : _cards.length;
+    final count = _tab == 2 ? _deals.length : _showSales ? _sales.length : _cards.length;
     return [
-      if (_showSales)
+      if (_tab == 2)
+        for (final d in _deals)
+          GoodshineDealCard(
+              deal: d,
+              readOnly: _readOnly,
+              onEdit: () => _editDeal(d),
+              onStop: () => _stopDeal(d))
+      else if (_showSales)
         for (final s in _sales) _saleCard(s)
       else
         for (final c in _cards) _giftCard(c),
@@ -317,7 +368,7 @@ class _GoodshineState extends State<Goodshine> {
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator(color: offerOrange)))
       else if (count == 0)
-        message(_showSales ? 'no_sales_yet'.tr : 'no_gutscheine_yet'.tr)
+        message(_tab == 2 ? 'no_deals_yet'.tr : _showSales ? 'no_sales_yet'.tr : 'no_gutscheine_yet'.tr)
       else if (_hasMore)
         Center(child: OfferButton('load_more'.tr, onTap: () => _load(more: true))),
     ];
@@ -372,7 +423,9 @@ class _GoodshineState extends State<Goodshine> {
           Row(
             children: [
               Expanded(
-                  child: Text('${'sale_id'.trParams({'id': '${sale.saleId}'})} · ${signedEuro(sale.amount)}',
+                  child: Text(
+                      '${'sale_id'.trParams({'id': '${sale.saleId}'})} · ${signedEuro(sale.amount)}'
+                      '${sale.price != sale.amount ? ' (${'paid_price'.trParams({'price': signedEuro(sale.price)})})' : ''}',
                       style: offerLabelStyle.copyWith(fontSize: 14))),
               OfferChip('vstatus_${sale.status}'.tr, color: gutscheinColor(sale.status)),
             ],

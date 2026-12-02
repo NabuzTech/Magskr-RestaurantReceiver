@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile;
 
@@ -25,6 +27,23 @@ class _GoodshineSellState extends State<GoodshineSell> {
   final _message = TextEditingController();
   bool _saving = false;
   GiftCardSale? _sale;
+  List<GiftDeal> _deals = []; // deals that can be sold right now
+  GiftDeal? _deal; // chosen deal; replaces the amount
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeals();
+  }
+
+  Future<void> _loadDeals() async {
+    try {
+      final deals = await CallService().getGiftDeals(widget.storeId);
+      if (mounted) setState(() => _deals = [for (final d in deals) if (d.status == 'active') d]);
+    } catch (e) {
+      debugPrint('Goodshine deals failed: $e'); // selling without a deal still works
+    }
+  }
 
   @override
   void dispose() {
@@ -37,7 +56,7 @@ class _GoodshineSellState extends State<GoodshineSell> {
   Future<void> _sell() async {
     if (_saving) return;
     final minor = toMinor(_amount.text);
-    if (minor == null || minor < 500 || minor > 50000) {
+    if (_deal == null && (minor == null || minor < 500 || minor > 50000)) {
       return offerError('amount_must_be_eur_5_to'.tr);
     }
     final email = _buyerEmail.text.trim();
@@ -53,12 +72,13 @@ class _GoodshineSellState extends State<GoodshineSell> {
     }..removeWhere((_, v) => v.isEmpty);
     try {
       final sale = await CallService().sellGiftCard(widget.storeId, {
-        // Euros, as typed: 30 stays 30.
-        'amount': minor % 100 == 0 ? minor ~/ 100 : minor / 100,
+        // A deal replaces the amount (never both, never a price). Euros as typed: 30 stays 30.
+        if (_deal != null) 'deal_id': _deal!.dealId else 'amount': euroNum(minor!),
         ...text,
       });
       if (mounted) setState(() => _sale = sale);
     } catch (e) {
+      if (_deal != null) unawaited(_loadDeals()); // sold out / ended: refresh the choices
       offerError('$e\n${'check_the_sales_list_before_selling'.tr}');
     }
     if (mounted) setState(() => _saving = false);
@@ -81,11 +101,31 @@ class _GoodshineSellState extends State<GoodshineSell> {
           spacing: 8,
           children: [
             for (final amount in [25, 50, 100])
-              OfferButton('€$amount', onTap: () => _amount.text = '$amount'),
+              OfferButton('€$amount', onTap: () {
+                _amount.text = '$amount';
+                setState(() => _deal = null);
+              }),
+            for (final d in _deals)
+              ChoiceChip(
+                label: Text('deal_value_for_price'.trParams(
+                    {'value': '€${d.value.toStringAsFixed(0)}', 'price': '€${d.price.toStringAsFixed(0)}'})),
+                selected: _deal?.dealId == d.dealId,
+                onSelected: (on) => setState(() {
+                  _deal = on ? d : null;
+                  _amount.text = on ? '${d.value}' : '';
+                }),
+              ),
           ],
         ),
         const SizedBox(height: 10),
-        OfferTextField('amount_eur'.tr, _amount, help: 'eur_5_to_eur_500_take'.tr),
+        if (_deal != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('deal_cash_to_take'.trParams({'price': signedEuro(_deal!.price)}),
+                style: offerTitleStyle),
+          ),
+        OfferTextField('amount_eur'.tr, _amount,
+            help: 'eur_5_to_eur_500_take'.tr, enabled: _deal == null),
         OfferTextField('buyer_name'.tr, _buyerName, maxLength: 100),
         OfferTextField('buyer_email'.tr, _buyerEmail, help: 'if_set_the_gutschein_is_emailed'.tr),
         OfferTextField('recipient_name'.tr, _recipient, help: 'printed_on_the_pdf'.tr, maxLength: 100),
@@ -114,6 +154,9 @@ class _GoodshineSellState extends State<GoodshineSell> {
             child: Column(
               children: [
                 Text(signedEuro(sale.amount), style: offerTitleStyle.copyWith(fontSize: 28)),
+                if (sale.price != sale.amount)
+                  Text('deal_cash_to_take'.trParams({'price': signedEuro(sale.price)}),
+                      style: offerTitleStyle),
                 const SizedBox(height: 12),
                 if (sale.status == 'issued' && sale.code != null)
                   SelectableText(sale.code!, style: offerTitleStyle.copyWith(fontSize: 22))

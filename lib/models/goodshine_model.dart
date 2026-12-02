@@ -86,10 +86,12 @@ class GiftCardTotals {
   final int soldMinor;
   final int openBalanceMinor;
   final int redeemedMinor;
+  final int paidMinor; // money actually taken (sold_minor - deal discounts)
 
   GiftCardTotals.fromJson(Map<String, dynamic> json)
       : soldCount = _int(json['sold_count']),
         soldMinor = _int(json['sold_minor']),
+        paidMinor = json['paid_minor'] == null ? _int(json['sold_minor']) : _int(json['paid_minor']),
         openBalanceMinor = _int(json['open_balance_minor']),
         redeemedMinor = _int(json['redeemed_minor']);
 }
@@ -122,6 +124,7 @@ class GiftCard {
   final DateTime? createdAt;
   final String? recipientName;
   final String? message;
+  final int paidMinor; // what the buyer paid
   final List<LedgerEntry> ledger; // only on the card detail
 
   GiftCard.fromJson(Map<String, dynamic> json)
@@ -137,6 +140,7 @@ class GiftCard {
         createdAt = _unix(json['created_at']),
         recipientName = json['recipient_name'],
         message = json['message'],
+        paidMinor = json['paid_minor'] == null ? _int(json['initial_minor']) : _int(json['paid_minor']),
         ledger = _list(json['ledger'], LedgerEntry.fromJson);
 }
 
@@ -152,7 +156,9 @@ class GiftCardPage {
 class GiftCardSale {
   final int saleId;
   final String status; // pending | paid | issued | failed | abandoned
-  final double amount; // euros
+  final double amount; // euros, the Goodshine value
+  final double price; // euros charged; below amount for a deal
+  final int? dealId; // null = normal sale
   final String? code;
   final String source;
   final String paymentMethod;
@@ -166,6 +172,8 @@ class GiftCardSale {
       : saleId = _int(json['sale_id']),
         status = json['status']?.toString() ?? '',
         amount = _double(json['amount']) ?? 0,
+        price = _double(json['price']) ?? _double(json['amount']) ?? 0,
+        dealId = (json['deal_id'] as num?)?.toInt(),
         code = json['code'],
         source = json['source']?.toString() ?? '',
         paymentMethod = json['payment_method']?.toString() ?? '',
@@ -178,3 +186,45 @@ class GiftCardSale {
   static List<GiftCardSale> listFromJson(Map<String, dynamic> json) =>
       _list(json['sales'], GiftCardSale.fromJson);
 }
+
+/// A discounted Goodshine, e.g. pay EUR 40, get EUR 50.
+class GiftDeal {
+  final int dealId;
+  final String label;
+  final double price; // euros the customer pays
+  final double value; // euros the Goodshine is worth
+  final DateTime? startsAt; // Berlin wall time
+  final DateTime? endsAt;
+  final int? maxSold; // null = unlimited
+  final int? left;
+  final int sold;
+  final int pending;
+  final String status; // active | scheduled | ended | sold_out | off
+  final bool isActive;
+
+  GiftDeal.fromJson(Map<String, dynamic> json)
+      : dealId = _int(json['deal_id']),
+        label = json['label']?.toString() ?? '',
+        price = _double(json['price']) ?? 0,
+        value = _double(json['value']) ?? 0,
+        startsAt = _wall(json['starts_at']),
+        endsAt = _wall(json['ends_at']),
+        maxSold = (json['max_sold'] as num?)?.toInt(),
+        left = (json['left'] as num?)?.toInt(),
+        sold = _int(json['sold']),
+        pending = _int(json['pending']),
+        status = json['status']?.toString() ?? '',
+        isActive = json['is_active'] != false;
+
+  /// Price and value can't change once anyone bought or started buying.
+  bool get locked => sold + pending > 0;
+
+  static List<GiftDeal> listFromJson(Map<String, dynamic> json) =>
+      _list(json['deals'], GiftDeal.fromJson);
+}
+
+/// Deal times are Berlin wall time without zone: keep them as typed, no device conversion.
+DateTime? _wall(dynamic v) => v == null ? null : DateTime.tryParse(v.toString().split('+').first);
+
+/// 40 -> "40", 12.5 -> "12.5" (euros as typed, for request bodies and text fields).
+num euroNum(int minor) => minor % 100 == 0 ? minor ~/ 100 : minor / 100;
