@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile;
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../api/repository/api_repository.dart';
+import '../../constants/constant.dart';
+import '../Offers/offers_widgets.dart';
+import 'goodshine_detail.dart';
 
 /// Scans the QR code of a Good Shine (it contains just the code) and pops it as a String.
 class GoodshineScan extends StatefulWidget {
@@ -64,4 +70,22 @@ class _GoodshineScanState extends State<GoodshineScan> {
             ),
           ),
         );
+}
+
+/// Scan a Good Shine QR from any screen: find the card and open its detail.
+Future<void> scanGoodshine(BuildContext context) async {
+  final code = await Navigator.push<String>(
+      context, MaterialPageRoute(builder: (_) => const GoodshineScan()));
+  if (code == null || !context.mounted) return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final storeId = prefs.getString(valueShared_STORE_KEY) ?? '';
+    if (storeId.isEmpty) throw 'order_not_found'.tr;
+    final card = await CallService().lookupGiftCard(storeId, code);
+    if (!context.mounted) return;
+    await showOfferSheet(context,
+        GoodshineDetail(storeId: storeId, cardId: card.id, readOnly: prefs.getInt(valueShared_ROLE_ID) == 5));
+  } catch (e) {
+    offerError(e);
+  }
 }

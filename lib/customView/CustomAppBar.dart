@@ -9,12 +9,13 @@ import 'package:get/get.dart';
 import '../api/repository/api_repository.dart';
 import '../constants/app_theme.dart';
 import '../constants/constant.dart';
+import '../ui/Goodshine/goodshine_scan.dart';
 import '../utils/my_application.dart';
 
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final int? roleId;
 
-  /// When set, a QR scan button is shown next to the search button.
+  /// What the QR button does; default: scan a Good Shine and open its detail.
   final VoidCallback? onScan;
 
   const CustomAppBar({super.key, this.roleId, this.onScan});
@@ -375,11 +376,10 @@ class _CustomAppBarState extends State<CustomAppBar> {
                           ),
                         ),
                       ),
-                    if (widget.onScan != null)
-                      Padding(
+                    Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: GestureDetector(
-                          onTap: widget.onScan,
+                          onTap: widget.onScan ?? () => scanGoodshine(context),
                           child: Container(
                             width: 44,
                             height: 44,
