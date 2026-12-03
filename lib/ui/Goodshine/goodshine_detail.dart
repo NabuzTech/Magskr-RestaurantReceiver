@@ -106,6 +106,35 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     );
   }
 
+  /// Asks for a reason and a confirmation, then ends the card for good.
+  Future<void> _void() async {
+    final reason = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text('void'.tr, style: offerTitleStyle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OfferTextField('reason'.tr, reason, maxLength: 200),
+            Text('really_this_cannot_be_undone_the'.tr,
+                style: TextStyle(color: offerRed, fontSize: 12)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text('vc_cancel'.tr)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, reason.text.trim()),
+              child: Text('void'.tr, style: TextStyle(color: offerRed))),
+        ],
+      ),
+    );
+    if (text == null) return;
+    await _book('void $text', (key) => _api.voidGiftCard(widget.storeId, widget.cardId, text, key));
+  }
+
   Future<void> _adjust(bool add) async {
     final input = await _ask(add: add);
     if (input == null) return;
@@ -145,9 +174,9 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     return OfferSheet(
       title: card?.code ?? 'gutschein'.tr,
       actions: [
-        // Void is switched off for now.
+        // The "Void" action, shown to the owner as "Deactivate".
         if (card != null && !widget.readOnly && card.status != 'voided')
-          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: null),
+          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: _busy ? null : _void),
       ],
       children: [
         if (_busy || (card == null && _error == null))

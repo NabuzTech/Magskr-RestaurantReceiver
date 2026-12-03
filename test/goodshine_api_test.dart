@@ -333,11 +333,15 @@ void main() {
     await settle(tester);
     expect(calls.first.body, {'amount_minor': 1250, 'reason': 'top up'});
 
-    // Void is deactivated: the button is there but does nothing.
+    // Void works, shown as "Deactivate".
     calls.clear();
-    await tester.tap(find.text('Void'), warnIfMissed: false);
+    await tester.tap(find.text('Deactivate'));
     await tester.pumpAndSettle();
-    expect(calls, isEmpty);
+    await tester.enterText(field('Reason'), 'sold by mistake');
+    await tester.tap(find.widgetWithText(TextButton, 'Deactivate'));
+    await settle(tester);
+    expect('${calls.first}', 'POST /giftcards/store/13/g1/void');
+    expect(calls.first.body, {'reason': 'sold by mistake'});
     expect(tester.takeException(), isNull);
     await finish(tester);
   });
