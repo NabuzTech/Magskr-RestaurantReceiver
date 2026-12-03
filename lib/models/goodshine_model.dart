@@ -102,13 +102,15 @@ class LedgerEntry {
   final int balanceAfterMinor;
   final String? orderRef; // "order-78360"
   final String? reason;
+  final DateTime? createdAt; // unix seconds from the server, shown in local time
 
   LedgerEntry.fromJson(Map<String, dynamic> json)
       : type = json['type']?.toString() ?? '',
         amountMinor = _int(json['amount_minor']),
         balanceAfterMinor = _int(json['balance_after_minor']),
         orderRef = json['order_ref']?.toString(),
-        reason = json['reason']?.toString();
+        reason = json['reason']?.toString(),
+        createdAt = _unix(json['created_at']);
 }
 
 class GiftCard {

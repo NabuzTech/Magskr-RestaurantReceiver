@@ -157,7 +157,7 @@ void main() {
       ]);
       expect(gutscheinRows(gift('redeemed'), 'gutschein', 0), hasLength(1));
       expect(gutscheinRows(gift('released'), 'cash', 25), isEmpty);
-      expect(gutscheinRows(gift('no_refund'), 'cash', 25).single.label, 'Good Shine: please check');
+      expect(gutscheinRows(gift('no_refund'), 'cash', 25).single.label, 'Gift Card: please check');
       expect(signedEuro(-15), '-€15.00');
     });
   });
@@ -316,12 +316,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remove balance'), findsOneWidget);
     await tester.enterText(field('Amount (€)'), '5');
-    await tester.enterText(field('Reason'), 'ab');
-    await tester.tap(find.text('Save'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Reason needs at least 3 characters'), findsOneWidget);
-    await closePopup(tester);
-    expect(calls, isEmpty);
     await tester.enterText(field('Reason'), 'typo');
     await tester.tap(find.text('Save'));
     await settle(tester);

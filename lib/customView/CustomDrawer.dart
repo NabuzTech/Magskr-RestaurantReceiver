@@ -363,6 +363,9 @@ class _CustomDrawerState extends State<CustomDrawer> {
               ),
             ),
           ),
+          const SizedBox(
+            height: 15,
+          ),
           Container(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,15 +377,18 @@ class _CustomDrawerState extends State<CustomDrawer> {
                      logutAPi(bearerKey);
                     }),
                   ),
+                const SizedBox(
+                  height: 15,
+                ),
                 Padding(
                   padding: const EdgeInsets.only(left: 15.0),
-                  child: Text('${'version'.tr}: 6.5(4)', style: const TextStyle(fontFamily: 'Sora',
+                  child: Text('${'version'.tr}: 6.5(5)', style: const TextStyle(fontFamily: 'Sora',
                       fontWeight: FontWeight.w300,
                       fontSize: 15
                   ),),
                 ),
                 const SizedBox(
-                  height: 60,
+                  height: 30,
                 ),
               ],
             ),

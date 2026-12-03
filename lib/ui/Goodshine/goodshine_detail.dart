@@ -97,7 +97,6 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
               if (minor == null || minor == 0) {
                 return offerError('enter_an_amount_other_than_0'.tr);
               }
-              if (text.length < 3) return offerError('reason_needs_at_least_3_characters'.tr);
               Navigator.pop(context, (add ? minor : -minor, text));
             },
             child: Text('vc_save'.tr, style: TextStyle(color: add ? const Color(0xFF15803D) : offerRed)),
@@ -207,7 +206,13 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
       contentPadding: EdgeInsets.zero,
       onTap: orderId == null || _busy ? null : () => _openOrder(orderId),
       title: Text(orderId == null ? label : '$label · ${'vc_order_label'.tr} $orderId ›', style: offerLabelStyle),
-      subtitle: entry.reason == null ? null : Text(entry.reason!, style: offerHintStyle),
+      subtitle: Text(
+        [
+          if (entry.createdAt != null) DateFormat('dd.MM.yyyy HH:mm').format(entry.createdAt!),
+          if (entry.reason != null) entry.reason!,
+        ].join(' · '),
+        style: offerHintStyle,
+      ),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
