@@ -94,8 +94,8 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     await _book('void $text', (key) => _api.voidGiftCard(widget.storeId, widget.cardId, text, key));
   }
 
-  /// Edit Balance sheet: an amount (typed or from a chip), - or +, and a reason.
-  Future<void> _edit() async {
+  /// Edit (money out, minus only) and Refund (money back, plus only): an amount and a reason.
+  Future<void> _edit(bool add) async {
     final card = _card;
     if (card == null) return;
     final input = await showModalBottomSheet<(int, String)>(
@@ -104,7 +104,7 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => const _BalanceSheet(),
+      builder: (_) => _BalanceSheet(add: add),
     );
     if (input == null) return;
     final (minor, reason) = input;
@@ -137,8 +137,14 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
         if (card != null && !widget.readOnly && card.status != 'voided') ...[
           Expanded(
               child: OfferButton('vc_edit'.tr,
-                  icon: Icons.edit_outlined, large: true, onTap: _busy ? null : _edit)),
-          const SizedBox(width: 12),
+                  icon: Icons.edit_outlined, large: true, onTap: _busy ? null : () => _edit(false))),
+          const SizedBox(width: 8),
+          Expanded(
+              child: OfferButton('refund'.tr,
+                  icon: Icons.replay,
+                  large: true,
+                  onTap: _busy ? null : () => _edit(true))),
+          const SizedBox(width: 8),
           // The "Void" action, shown to the owner as "Deactivate".
           Expanded(
               child: OfferButton('void'.tr,
@@ -216,19 +222,22 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
   }
 }
 
-/// Bottom sheet of the Edit button: pick - or + (default +), type an amount (default 5) or
-/// tap a chip to put its value in the field. Pops (signed cents, reason).
+/// Bottom sheet of Edit (minus: field starts at -5, chips -10 ... ) and Refund (plus: +5, chips +5 ...).
+/// The sign is fixed by the button, so a typed 7 becomes -7 / +7. Pops (signed cents, reason).
 class _BalanceSheet extends StatefulWidget {
-  const _BalanceSheet();
+  final bool add;
+
+  const _BalanceSheet({required this.add});
 
   @override
   State<_BalanceSheet> createState() => _BalanceSheetState();
 }
 
 class _BalanceSheetState extends State<_BalanceSheet> {
-  final _amount = TextEditingController(text: '5');
+  late final _amount = TextEditingController(text: _signed(5));
   final _reason = TextEditingController();
-  bool _add = true;
+
+  String _signed(int v) => '${widget.add ? '+' : '-'}$v';
 
   @override
   void dispose() {
@@ -240,103 +249,85 @@ class _BalanceSheetState extends State<_BalanceSheet> {
   void _save() {
     final minor = toMinor(_amount.text)?.abs();
     if (minor == null || minor == 0) return offerError('enter_an_amount_other_than_0'.tr);
-    Navigator.pop(context, (_add ? minor : -minor, _reason.text.trim()));
-  }
-
-  /// The chosen sign is filled, the other one is faded.
-  Widget _round(IconData icon, Color color, bool add) {
-    final on = _add == add;
-    return Material(
-      color: on ? color : color.withValues(alpha: 0.12),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => setState(() => _add = add),
-        child: SizedBox(width: 44, height: 44, child: Icon(icon, color: on ? Colors.white : color)),
-      ),
-    );
+    Navigator.pop(context, (widget.add ? minor : -minor, _reason.text.trim()));
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const SizedBox(width: 48),
-                  Expanded(
-                      child: Column(
-                    children: [
-                      Text('edit_balance'.tr, style: offerTitleStyle.copyWith(fontSize: 18)),
-                      const SizedBox(height: 4),
-                      Text('adjust_balance_hint'.tr, style: offerHintStyle),
-                    ],
-                  )),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(8),
+  Widget build(BuildContext context) {
+    final color = widget.add ? const Color(0xFF15803D) : offerRed;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
+                    color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const SizedBox(width: 48),
+                Expanded(
+                    child: Column(
                   children: [
-                    _round(Icons.remove, offerRed, false),
-                    Expanded(
-                      child: TextField(
-                        key: const Key('balance-field'),
-                        controller: _amount,
-                        textAlign: TextAlign.center,
-                        keyboardType: TextInputType.text,
-                        style: offerTitleStyle.copyWith(fontSize: 26),
-                        decoration: const InputDecoration(
-                            prefixText: '€', border: InputBorder.none, isDense: true),
-                      ),
-                    ),
-                    _round(Icons.add, const Color(0xFF15803D), true),
+                    Text(widget.add ? 'refund'.tr : 'edit_balance'.tr,
+                        style: offerTitleStyle.copyWith(fontSize: 18)),
+                    const SizedBox(height: 4),
+                    Text(widget.add ? 'refund_hint'.tr : 'adjust_balance_hint'.tr,
+                        style: offerHintStyle),
                   ],
-                ),
+                )),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final v in [5, 10, 25, 50, 100])
-                    ActionChip(
-                        label: Text('${_add ? '+' : '-'}€$v'),
-                        onPressed: () => setState(() => _amount.text = '$v')),
-                ],
+              child: TextField(
+                key: const Key('balance-field'),
+                controller: _amount,
+                textAlign: TextAlign.center,
+                keyboardType: TextInputType.text,
+                style: offerTitleStyle.copyWith(fontSize: 26, color: color),
+                decoration: const InputDecoration(border: InputBorder.none, isDense: true),
               ),
-              const SizedBox(height: 12),
-              OfferTextField('reason'.tr, _reason, maxLength: 200),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                      child: OfferButton('vc_cancel'.tr,
-                          large: true, onTap: () => Navigator.pop(context))),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: OfferButton('vc_save'.tr,
-                          large: true, color: offerOrange, onTap: _save)),
-                ],
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final v in widget.add ? [5, 10, 25, 50, 100] : [10, 15, 25, 50, 100])
+                  ActionChip(
+                      label: Text('${widget.add ? '+' : '-'}€$v'),
+                      onPressed: () => setState(() => _amount.text = _signed(v))),
+              ],
+            ),
+            const SizedBox(height: 12),
+            OfferTextField('reason'.tr, _reason, maxLength: 200),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                    child: OfferButton('vc_cancel'.tr,
+                        large: true, onTap: () => Navigator.pop(context))),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: OfferButton('vc_save'.tr,
+                        large: true, color: offerOrange, onTap: _save)),
+              ],
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }

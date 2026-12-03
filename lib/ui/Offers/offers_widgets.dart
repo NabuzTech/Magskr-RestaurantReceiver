@@ -141,15 +141,15 @@ class OfferButton extends StatelessWidget {
           minimumSize: Size(0, large ? 48 : 36),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 6)],
-            Flexible(
-                child: Text(text,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Sora', fontSize: large ? 14 : 12))),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 6)],
+              Text(text, style: TextStyle(fontFamily: 'Sora', fontSize: large ? 14 : 12)),
+            ],
+          ),
         ),
       );
 }

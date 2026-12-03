@@ -325,30 +325,33 @@ void main() {
     expect(find.text('Spent · Order 78360 ›'), findsOneWidget);
     calls.clear();
 
-    // Edit sheet: the amount starts at 5; minus books -5.00.
+    // Edit is minus only: the field starts at -5, a typed 7 books -7.00, chips are -10, -15 ...
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
     expect(find.text('Edit Balance'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '5');
-    await tester.tap(find.byIcon(Icons.remove));
+    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '-5');
+    await tester.tap(find.text('-€15'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '-15');
+    await tester.enterText(find.byKey(const Key('balance-field')), '7');
     await tester.enterText(field('Reason'), 'typo');
     await tester.tap(find.text('Save'));
     await settle(tester);
     expect('${calls.first}', 'POST /giftcards/store/13/g1/adjust');
-    expect(calls.first.body, {'amount_minor': -500, 'reason': 'typo'});
+    expect(calls.first.body, {'amount_minor': -700, 'reason': 'typo'});
     expect(calls.first.key, isNotNull);
 
-    // A chip puts its value in the field (no adding to a balance); plus is the default: +10.00.
+    // Refund is plus only: the field starts at +5, the +EUR 10 chip books +10.00.
     calls.clear();
-    await tester.tap(find.text('Edit'));
+    await tester.tap(find.text('Refund'));
     await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '+5');
     await tester.tap(find.text('+€10'));
     await tester.pump();
-    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '10');
-    await tester.enterText(field('Reason'), 'top up');
+    await tester.enterText(field('Reason'), 'refund');
     await tester.tap(find.text('Save'));
     await settle(tester);
-    expect(calls.first.body, {'amount_minor': 1000, 'reason': 'top up'});
+    expect(calls.first.body, {'amount_minor': 1000, 'reason': 'refund'});
 
     // Void works, shown as "Deactivate".
     calls.clear();
