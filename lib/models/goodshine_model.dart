@@ -230,3 +230,15 @@ DateTime? _wall(dynamic v) => v == null ? null : DateTime.tryParse(v.toString().
 
 /// 40 -> "40", 12.5 -> "12.5" (euros as typed, for request bodies and text fields).
 num euroNum(int minor) => minor % 100 == 0 ? minor ~/ 100 : minor / 100;
+
+/// Sell switch of a store: `selling` = the Gutschein switch AND the voucher switch are on.
+class GiftCardSellStatus {
+  final bool enabled; // the Gutschein switch
+  final bool vouchersOn; // the voucher (offers) switch
+  final bool selling;
+
+  GiftCardSellStatus.fromJson(Map<String, dynamic> json)
+      : enabled = json['enabled'] == true,
+        vouchersOn = json['vouchers_on'] == true,
+        selling = json['selling'] == true;
+}

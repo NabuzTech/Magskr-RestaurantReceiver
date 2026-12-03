@@ -44,6 +44,9 @@ final saleJson = <String, dynamic>{
 };
 
 Object respond(String method, String path) {
+  if (path.endsWith('/status')) {
+    return {'store_id': 13, 'enabled': method == 'PUT', 'vouchers_on': true, 'selling': method == 'PUT'};
+  }
   if (path.contains('/deals')) {
     final deal = {
       'deal_id': 7, 'label': 'Xmas', 'price': 40.0, 'value': 50.0, 'ends_at': '2026-12-24T23:59:59',
@@ -162,6 +165,17 @@ void main() {
     });
   });
 
+  test('sell switch: status, then PUT enabled', () async {
+    final api = CallService();
+    var status = await api.getGiftCardStatus('13');
+    expect((status.enabled, status.vouchersOn, status.selling), (false, true, false));
+    status = await api.setGiftCardStatus('13', true);
+    expect(status.selling, isTrue);
+    expect(calls.map((c) => '$c'),
+        ['GET /giftcards/store/13/status', 'PUT /giftcards/store/13/status']);
+    expect(calls.last.body, {'enabled': true});
+  });
+
   test('deals: list, create, stop, sell with deal_id, price on sales and totals', () async {
     final api = CallService();
     final deal = (await api.getGiftDeals('13')).single;
@@ -274,7 +288,7 @@ void main() {
     await finish(tester);
     await open(tester, const GoodshineDetail(storeId: '13', cardId: 'g1', readOnly: false));
     await settle(tester);
-    expect(find.byIcon(Icons.add), findsOneWidget);
+    expect(find.text('Bearbeiten'), findsOneWidget);
     expect(find.text('Verlauf'), findsOneWidget);
     expect(find.text('Eingelöst · Bestellung 78360 ›'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -309,13 +323,14 @@ void main() {
     await settle(tester);
     expect(find.text('Bought'), findsOneWidget);
     expect(find.text('Spent · Order 78360 ›'), findsOneWidget);
-    expect(find.text('Correction'), findsNothing);
     calls.clear();
 
-    await tester.tap(find.byIcon(Icons.remove));
+    // Edit sheet: the amount starts at 5; minus books -5.00.
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect(find.text('Remove balance'), findsOneWidget);
-    await tester.enterText(field('Amount (€)'), '5');
+    expect(find.text('Edit Balance'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '5');
+    await tester.tap(find.byIcon(Icons.remove));
     await tester.enterText(field('Reason'), 'typo');
     await tester.tap(find.text('Save'));
     await settle(tester);
@@ -323,15 +338,17 @@ void main() {
     expect(calls.first.body, {'amount_minor': -500, 'reason': 'typo'});
     expect(calls.first.key, isNotNull);
 
+    // A chip puts its value in the field (no adding to a balance); plus is the default: +10.00.
     calls.clear();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect(find.text('Add balance'), findsOneWidget);
-    await tester.enterText(field('Amount (€)'), '12.5');
+    await tester.tap(find.text('+€10'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('balance-field'))).controller!.text, '10');
     await tester.enterText(field('Reason'), 'top up');
     await tester.tap(find.text('Save'));
     await settle(tester);
-    expect(calls.first.body, {'amount_minor': 1250, 'reason': 'top up'});
+    expect(calls.first.body, {'amount_minor': 1000, 'reason': 'top up'});
 
     // Void works, shown as "Deactivate".
     calls.clear();
@@ -349,8 +366,8 @@ void main() {
   testWidgets('detail is read only for multi-store owners', (tester) async {
     await open(tester, const GoodshineDetail(storeId: '13', cardId: 'g1', readOnly: true));
     await settle(tester);
-    expect(find.byIcon(Icons.add), findsNothing);
-    expect(find.text('Void'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Deactivate'), findsNothing);
     await finish(tester);
   });
 }

@@ -6002,6 +6002,13 @@ class CallService extends GetConnect {
   Future<GiftCard> getGiftCard(String storeId, String cardId) async =>
       GiftCard.fromJson(await _voucherRequest('get', 'giftcards/store/$storeId/$cardId'));
 
+  Future<GiftCardSellStatus> getGiftCardStatus(String storeId) async => GiftCardSellStatus.fromJson(
+      await _voucherRequest('get', 'giftcards/store/$storeId/status'));
+
+  Future<GiftCardSellStatus> setGiftCardStatus(String storeId, bool enabled) async =>
+      GiftCardSellStatus.fromJson(await _voucherRequest(
+          'put', 'giftcards/store/$storeId/status', body: {'enabled': enabled}));
+
   Future<List<GiftDeal>> getGiftDeals(String storeId) async =>
       GiftDeal.listFromJson(await _voucherRequest('get', 'giftcards/store/$storeId/deals'));
 

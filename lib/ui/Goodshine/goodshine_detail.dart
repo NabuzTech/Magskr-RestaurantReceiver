@@ -65,47 +65,6 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// +/- popup: asks for an amount (always positive) and a reason (3-200 characters).
-  /// Returns the signed cents and the reason.
-  Future<(int, String)?> _ask({required bool add}) {
-    final amount = TextEditingController();
-    final reason = TextEditingController();
-    return showDialog<(int, String)>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(add ? 'add_balance'.tr : 'remove_balance'.tr, style: offerTitleStyle),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                OfferTextField('vc_amount_eur'.tr, amount),
-                OfferTextField('reason'.tr, reason, maxLength: 200),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text('vc_cancel'.tr)),
-          TextButton(
-            onPressed: () {
-              final minor = toMinor(amount.text)?.abs();
-              final text = reason.text.trim();
-              if (minor == null || minor == 0) {
-                return offerError('enter_an_amount_other_than_0'.tr);
-              }
-              Navigator.pop(context, (add ? minor : -minor, text));
-            },
-            child: Text('vc_save'.tr, style: TextStyle(color: add ? const Color(0xFF15803D) : offerRed)),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Asks for a reason and a confirmation, then ends the card for good.
   Future<void> _void() async {
     final reason = TextEditingController();
@@ -135,23 +94,23 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     await _book('void $text', (key) => _api.voidGiftCard(widget.storeId, widget.cardId, text, key));
   }
 
-  Future<void> _adjust(bool add) async {
-    final input = await _ask(add: add);
+  /// Edit Balance sheet: an amount (typed or from a chip), - or +, and a reason.
+  Future<void> _edit() async {
+    final card = _card;
+    if (card == null) return;
+    final input = await showModalBottomSheet<(int, String)>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const _BalanceSheet(),
+    );
     if (input == null) return;
     final (minor, reason) = input;
     await _book('adjust $minor $reason',
         (key) => _api.adjustGiftCard(widget.storeId, widget.cardId, minor, reason, key));
   }
-
-  Widget _signButton(IconData icon, Color color, bool add) => Material(
-        color: color,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _busy ? null : () => _adjust(add),
-          child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white)),
-        ),
-      );
 
   /// order_ref "order-78360" -> order 78360
   Future<void> _openOrder(int id) async {
@@ -173,10 +132,21 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
     final card = _card;
     return OfferSheet(
       title: card?.code ?? 'gutschein'.tr,
+      centerActions: true,
       actions: [
-        // The "Void" action, shown to the owner as "Deactivate".
-        if (card != null && !widget.readOnly && card.status != 'voided')
-          OfferButton('void'.tr, icon: Icons.block, color: offerRed, onTap: _busy ? null : _void),
+        if (card != null && !widget.readOnly && card.status != 'voided') ...[
+          Expanded(
+              child: OfferButton('vc_edit'.tr,
+                  icon: Icons.edit_outlined, large: true, onTap: _busy ? null : _edit)),
+          const SizedBox(width: 12),
+          // The "Void" action, shown to the owner as "Deactivate".
+          Expanded(
+              child: OfferButton('void'.tr,
+                  icon: Icons.block,
+                  large: true,
+                  color: offerRed,
+                  onTap: _busy ? null : _void)),
+        ],
       ],
       children: [
         if (_busy || (card == null && _error == null))
@@ -194,18 +164,6 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
             '${card.reservedMinor > 0 ? ' · ${'reserved_amount'.trParams({'amount': euro(card.reservedMinor)})}' : ''}',
             style: offerHintStyle,
           ),
-          if (!widget.readOnly && card.status != 'voided') ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _signButton(Icons.remove, offerRed, false),
-                const SizedBox(width: 24),
-                _signButton(Icons.add, const Color(0xFF15803D), true),
-              ],
-            ),
-            const SizedBox(height: 4),
-          ],
           if (card.expiresAt != null)
             Text('vc_valid_until_date'.trParams({'date': DateFormat('dd.MM.yyyy').format(card.expiresAt!)}),
                 style: offerHintStyle),
@@ -256,4 +214,129 @@ class _GoodshineDetailState extends State<GoodshineDetail> {
       ),
     );
   }
+}
+
+/// Bottom sheet of the Edit button: pick - or + (default +), type an amount (default 5) or
+/// tap a chip to put its value in the field. Pops (signed cents, reason).
+class _BalanceSheet extends StatefulWidget {
+  const _BalanceSheet();
+
+  @override
+  State<_BalanceSheet> createState() => _BalanceSheetState();
+}
+
+class _BalanceSheetState extends State<_BalanceSheet> {
+  final _amount = TextEditingController(text: '5');
+  final _reason = TextEditingController();
+  bool _add = true;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final minor = toMinor(_amount.text)?.abs();
+    if (minor == null || minor == 0) return offerError('enter_an_amount_other_than_0'.tr);
+    Navigator.pop(context, (_add ? minor : -minor, _reason.text.trim()));
+  }
+
+  /// The chosen sign is filled, the other one is faded.
+  Widget _round(IconData icon, Color color, bool add) {
+    final on = _add == add;
+    return Material(
+      color: on ? color : color.withValues(alpha: 0.12),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => setState(() => _add = add),
+        child: SizedBox(width: 44, height: 44, child: Icon(icon, color: on ? Colors.white : color)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const SizedBox(width: 48),
+                  Expanded(
+                      child: Column(
+                    children: [
+                      Text('edit_balance'.tr, style: offerTitleStyle.copyWith(fontSize: 18)),
+                      const SizedBox(height: 4),
+                      Text('adjust_balance_hint'.tr, style: offerHintStyle),
+                    ],
+                  )),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    _round(Icons.remove, offerRed, false),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('balance-field'),
+                        controller: _amount,
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.text,
+                        style: offerTitleStyle.copyWith(fontSize: 26),
+                        decoration: const InputDecoration(
+                            prefixText: '€', border: InputBorder.none, isDense: true),
+                      ),
+                    ),
+                    _round(Icons.add, const Color(0xFF15803D), true),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final v in [5, 10, 25, 50, 100])
+                    ActionChip(
+                        label: Text('${_add ? '+' : '-'}€$v'),
+                        onPressed: () => setState(() => _amount.text = '$v')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              OfferTextField('reason'.tr, _reason, maxLength: 200),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                      child: OfferButton('vc_cancel'.tr,
+                          large: true, onTap: () => Navigator.pop(context))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: OfferButton('vc_save'.tr,
+                          large: true, color: offerOrange, onTap: _save)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
 }

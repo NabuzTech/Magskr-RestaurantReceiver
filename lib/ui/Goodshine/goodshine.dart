@@ -39,7 +39,8 @@ class _GoodshineState extends State<Goodshine> {
 
   String _storeId = '';
   bool _readOnly = false; // multi-store owner (role 5)
-  bool _canSell = false; // voucher switch of the store
+  GiftCardSellStatus? _sellStatus; // Gutschein switch + voucher switch
+  bool get _canSell => _sellStatus?.selling == true;
 
   int _tab = 0; // 0 gutscheine, 1 sales, 2 deals
   bool get _showSales => _tab == 1;
@@ -78,12 +79,40 @@ class _GoodshineState extends State<Goodshine> {
   /// Sold Gutscheine stay visible when the switch is off, so only selling depends on it.
   Future<void> _loadSwitch() async {
     try {
-      final status = await _api.getOfferStatus(_storeId);
-      if (mounted) setState(() => _canSell = status.vouchersEnabled);
+      final status = await _api.getGiftCardStatus(_storeId);
+      if (mounted) setState(() => _sellStatus = status);
     } catch (e) {
       debugPrint('Gutschein status failed: $e');
     }
   }
+
+  Future<void> _toggleSelling(bool on) async {
+    await _run(() async {
+      final status = await _api.setGiftCardStatus(_storeId, on);
+      if (mounted) setState(() => _sellStatus = status);
+    });
+  }
+
+  /// "Gutscheine verkaufen" switch, with a note when the voucher switch is still off.
+  Widget _sellSwitchCard(GiftCardSellStatus status) => _card(Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('sell_gutscheine_switch'.tr, style: offerLabelStyle),
+                if (status.enabled && !status.vouchersOn)
+                  Text('enable_vouchers_first'.tr, style: offerHintStyle.copyWith(color: offerRed)),
+              ],
+            ),
+          ),
+          Switch(
+            value: status.enabled,
+            activeTrackColor: offerOrange,
+            onChanged: _readOnly || _busy ? null : _toggleSelling,
+          ),
+        ],
+      ));
 
   Future<void> _load({bool more = false}) async {
     if (!mounted) return;
@@ -221,7 +250,10 @@ class _GoodshineState extends State<Goodshine> {
         children: [
           RefreshIndicator(
             color: offerOrange,
-            onRefresh: _load,
+            onRefresh: () async {
+              unawaited(_loadSwitch());
+              await _load();
+            },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
@@ -232,6 +264,7 @@ class _GoodshineState extends State<Goodshine> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (_sellStatus != null) _sellSwitchCard(_sellStatus!),
                 if (_totals != null) _totalsRow(_totals!),
                 ..._filters(),
                 ..._content(),
