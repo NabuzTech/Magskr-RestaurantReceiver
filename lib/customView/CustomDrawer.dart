@@ -382,7 +382,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(left: 15.0),
-                  child: Text('${'version'.tr}: 6.5(7)', style: const TextStyle(fontFamily: 'Sora',
+                  child: Text('${'version'.tr}: 6.5(8)', style: const TextStyle(fontFamily: 'Sora',
                       fontWeight: FontWeight.w300,
                       fontSize: 15
                   ),),

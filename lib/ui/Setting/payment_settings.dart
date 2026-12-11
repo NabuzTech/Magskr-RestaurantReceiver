@@ -178,7 +178,8 @@ class _PaymentSettingsState extends State<PaymentSettings> {
           Switch(
             value: value,
             activeColor: Colors.orange,
-            onChanged: isSaving ? null : (v) => _toggleFlag(field, v),
+            // not null while saving: that greys out every switch. _toggleFlag ignores taps then.
+            onChanged: (v) => _toggleFlag(field, v),
           ),
         ],
       ),

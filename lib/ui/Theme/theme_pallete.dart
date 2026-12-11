@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/repository/api_repository.dart';
 import '../../constants/constant.dart';
 import '../../customView/CustomAppBar.dart';
+import '../../customView/CustomDrawer.dart';
 
 Color _hex(String h) => Color(int.parse('FF${h.substring(1)}', radix: 16));
 
@@ -176,6 +177,7 @@ class _ThemePalletState extends State<ThemePallet> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F6F4),
+      drawer: CustomDrawer(onSelectTab: (_) {}),
       appBar: const CustomAppBar(),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
